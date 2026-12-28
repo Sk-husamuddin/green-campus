@@ -1,0 +1,352 @@
+{
+  "users": [
+    {
+      "key": "admin",
+      "name": "Aarav Sharma",
+      "email": "admin@greencampus.edu",
+      "password": "Admin@123",
+      "role": "admin"
+    },
+    {
+      "key": "student",
+      "name": "Priya Nair",
+      "email": "student@greencampus.edu",
+      "password": "Student@123",
+      "role": "student"
+    },
+    {
+      "key": "faculty",
+      "name": "Dr. Meera Iyer",
+      "email": "faculty@greencampus.edu",
+      "password": "Faculty@123",
+      "role": "faculty"
+    }
+  ],
+  "issues": [
+    {
+      "key": "water-leak-main-block-washroom",
+      "reporter": "student",
+      "title": "Water leak in main block washroom",
+      "description": "The left basin tap on the ground floor keeps dripping even when fully closed, and water is pooling on the floor outside the washroom.",
+      "category": "water",
+      "priority": "high",
+      "status": "in_progress",
+      "location_id": "main_block",
+      "location_detail": "Ground-floor washroom, left basin",
+      "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "age_hours": 30,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "in_progress", "note": "Plumber assigned; replacement washer requested.", "by": "admin", "after_hours": 4}
+      ],
+      "supported_by": ["faculty"]
+    },
+    {
+      "key": "water-cooler-tap-cse-block",
+      "reporter": "faculty",
+      "title": "Broken water cooler tap in CSE block",
+      "description": "The drinking water cooler on the second floor has a broken tap. It runs continuously and wastes a lot of water every hour.",
+      "category": "water",
+      "priority": "medium",
+      "status": "pending",
+      "location_id": "cse_block",
+      "location_detail": "Second-floor lab corridor",
+      "photo": null,
+      "age_hours": 80,
+      "history": [
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0}
+      ],
+      "supported_by": ["student", "admin"]
+    },
+    {
+      "key": "library-restroom-tap-running",
+      "reporter": "student",
+      "title": "Restroom tap running non-stop in library",
+      "description": "One of the taps in the first-floor restroom cannot be shut off. The sound of running water is constant and the basin is overflowing slowly.",
+      "category": "water",
+      "priority": "low",
+      "status": "in_progress",
+      "location_id": "library",
+      "location_detail": "First-floor restroom",
+      "photo": null,
+      "age_hours": 20,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "in_progress", "note": "Maintenance team notified and valve partly closed.", "by": "admin", "after_hours": 6}
+      ],
+      "supported_by": ["faculty"]
+    },
+    {
+      "key": "street-light-outage-canteen",
+      "reporter": "student",
+      "title": "Street light outage near canteen",
+      "description": "Both street lights outside the canteen seating area are off after sunset, leaving the walkway very dark and unsafe for students.",
+      "category": "electricity",
+      "priority": "high",
+      "status": "pending",
+      "location_id": "canteen",
+      "location_detail": "Outdoor seating area",
+      "photo": null,
+      "age_hours": 12,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0}
+      ],
+      "supported_by": ["faculty", "admin"]
+    },
+    {
+      "key": "flickering-tube-lights-main-block",
+      "reporter": "faculty",
+      "title": "Flickering tube lights in lecture hall",
+      "description": "Two tube lights in Room 204 flicker constantly and make it hard to read the board. One of them buzzes loudly during lectures.",
+      "category": "electricity",
+      "priority": "medium",
+      "status": "in_progress",
+      "location_id": "main_block",
+      "location_detail": "Room 204, second row",
+      "photo": null,
+      "age_hours": 10,
+      "history": [
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0},
+        {"status": "in_progress", "note": "Electrician inspected the choke and ordered a replacement.", "by": "admin", "after_hours": 3}
+      ],
+      "supported_by": ["student"]
+    },
+    {
+      "key": "exposed-wire-near-parking",
+      "reporter": "faculty",
+      "title": "Exposed electrical wire near parking",
+      "description": "A cable hanging from the lamp post beside the two-wheeler stand has exposed wires. It looks dangerous, especially after rain.",
+      "category": "electricity",
+      "priority": "high",
+      "status": "pending",
+      "location_id": "parking",
+      "location_detail": "Beside the two-wheeler stand",
+      "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "age_hours": 40,
+      "history": [
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0}
+      ],
+      "supported_by": ["student", "admin"]
+    },
+    {
+      "key": "sparking-socket-girls-hostel",
+      "reporter": "student",
+      "title": "Socket sparking in girls hostel common room",
+      "description": "The TV plug socket in the common room sparked twice last evening and smells burnt. Students are afraid to use the common room.",
+      "category": "electricity",
+      "priority": "high",
+      "status": "resolved",
+      "location_id": "girls_hostel",
+      "location_detail": "Common room, TV point",
+      "photo": null,
+      "age_hours": 60,
+      "resolved_after_hours": 18,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "in_progress", "note": "Common room socket isolated at the switchboard.", "by": "admin", "after_hours": 2},
+        {"status": "resolved", "note": "Socket replaced and tested; burnt wiring removed.", "by": "admin", "after_hours": 18}
+      ],
+      "supported_by": ["faculty"]
+    },
+    {
+      "key": "overflowing-bins-behind-canteen",
+      "reporter": "student",
+      "title": "Overflowing bins behind canteen",
+      "description": "The waste bins in the service lane behind the canteen have not been emptied for days. Garbage is spilling onto the ground and attracting flies.",
+      "category": "waste",
+      "priority": "medium",
+      "status": "in_progress",
+      "location_id": "canteen",
+      "location_detail": "Service lane behind the kitchen",
+      "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "age_hours": 26,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "in_progress", "note": "Housekeeping scheduled an extra pickup.", "by": "admin", "after_hours": 5}
+      ],
+      "supported_by": ["faculty", "admin"]
+    },
+    {
+      "key": "garbage-near-library-entrance",
+      "reporter": "faculty",
+      "title": "Garbage dumped near library entrance",
+      "description": "Someone has dumped bags of garbage to the left of the library steps. It is blocking part of the ramp and smells bad in the afternoon.",
+      "category": "waste",
+      "priority": "medium",
+      "status": "pending",
+      "location_id": "library",
+      "location_detail": "Left of the main steps",
+      "photo": null,
+      "age_hours": 50,
+      "history": [
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0}
+      ],
+      "supported_by": ["student"]
+    },
+    {
+      "key": "litter-sports-ground-bleachers",
+      "reporter": "student",
+      "title": "Litter around sports ground bleachers",
+      "description": "Plastic bottles and snack wrappers are scattered across the east bleachers after the weekend matches. The bins nearby are full as well.",
+      "category": "waste",
+      "priority": "low",
+      "status": "resolved",
+      "location_id": "sports_ground",
+      "location_detail": "East bleachers",
+      "photo": null,
+      "age_hours": 110,
+      "resolved_after_hours": 30,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "resolved", "note": "Clean-up drive completed and extra bins placed.", "by": "admin", "after_hours": 30}
+      ],
+      "supported_by": ["faculty"]
+    },
+    {
+      "key": "fallen-branch-garden-path",
+      "reporter": "faculty",
+      "title": "Fallen tree branch blocking garden path",
+      "description": "A large dry branch fell across the walking path near the garden fountain during yesterday's wind. Visitors have to step onto the flower bed to pass.",
+      "category": "green_space",
+      "priority": "medium",
+      "status": "pending",
+      "location_id": "garden",
+      "location_detail": "Near the central fountain",
+      "photo": null,
+      "age_hours": 90,
+      "history": [
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0}
+      ],
+      "supported_by": ["student"]
+    },
+    {
+      "key": "overgrown-hedge-boys-hostel",
+      "reporter": "student",
+      "title": "Overgrown hedge blocking hostel footpath",
+      "description": "The hedge along the path to the boys hostel mess has grown over the footpath. Students walking in the evening have to step onto the road.",
+      "category": "green_space",
+      "priority": "low",
+      "status": "in_progress",
+      "location_id": "boys_hostel",
+      "location_detail": "Path to the mess entrance",
+      "photo": null,
+      "age_hours": 70,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "in_progress", "note": "Gardening team assigned for trimming this week.", "by": "admin", "after_hours": 24}
+      ],
+      "supported_by": ["faculty"]
+    },
+    {
+      "key": "sapling-damaged-sports-ground",
+      "reporter": "student",
+      "title": "Sapling damaged near sports ground",
+      "description": "A young sapling at the north edge of the football field was broken by a stray ball. The stem is split and the support stake has fallen over.",
+      "category": "green_space",
+      "priority": "low",
+      "status": "resolved",
+      "location_id": "sports_ground",
+      "location_detail": "North edge of the football field",
+      "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "age_hours": 140,
+      "resolved_after_hours": 48,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "resolved", "note": "Sapling replaced and staked with a protective guard.", "by": "admin", "after_hours": 48}
+      ],
+      "supported_by": ["faculty", "admin"]
+    },
+    {
+      "key": "broken-ceiling-fan-labs",
+      "reporter": "faculty",
+      "title": "Broken ceiling fan in chemistry lab",
+      "description": "The ceiling fan above bench 3 in the chemistry lab does not rotate. The lab becomes very stuffy during afternoon practical sessions.",
+      "category": "electricity",
+      "priority": "medium",
+      "status": "pending",
+      "location_id": "labs",
+      "location_detail": "Chemistry lab, bench 3",
+      "photo": null,
+      "age_hours": 100,
+      "history": [
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0}
+      ],
+      "supported_by": ["student"]
+    },
+    {
+      "key": "damaged-notice-board-cse-block",
+      "reporter": "student",
+      "title": "Damaged notice board outside faculty room",
+      "description": "The notice board outside the CSE faculty room has a cracked glass cover and loose pins. Papers keep falling off and the edges are sharp.",
+      "category": "other",
+      "priority": "low",
+      "status": "pending",
+      "location_id": "cse_block",
+      "location_detail": "Outside the faculty room",
+      "photo": null,
+      "age_hours": 55,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0}
+      ],
+      "supported_by": ["faculty"]
+    },
+    {
+      "key": "missing-first-aid-kit-labs",
+      "reporter": "faculty",
+      "title": "Missing first-aid kit in physics lab",
+      "description": "The first-aid box in the physics lab store room is empty. Only an expired antiseptic bottle is inside, which is a safety risk during experiments.",
+      "category": "other",
+      "priority": "high",
+      "status": "in_progress",
+      "location_id": "labs",
+      "location_detail": "Physics lab store room",
+      "photo": null,
+      "age_hours": 8,
+      "history": [
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0},
+        {"status": "in_progress", "note": "Replacement kit requested from the central store.", "by": "admin", "after_hours": 2}
+      ],
+      "supported_by": ["student", "admin"]
+    },
+    {
+      "key": "leaking-overhead-pipe-boys-hostel",
+      "reporter": "student",
+      "title": "Leaking overhead pipe in boys hostel",
+      "description": "The overhead water pipe near the first-floor bathrooms leaks heavily whenever the tank is filled, wasting water and making the floor slippery.",
+      "category": "water",
+      "priority": "high",
+      "status": "resolved",
+      "location_id": "boys_hostel",
+      "location_detail": "First-floor bathroom corridor",
+      "photo": null,
+      "age_hours": 150,
+      "resolved_after_hours": 96,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "in_progress", "note": "Valve closed and plumber booked for joint replacement.", "by": "admin", "after_hours": 10},
+        {"status": "resolved", "note": "Pipe joint replaced and leak tested.", "by": "admin", "after_hours": 96}
+      ],
+      "supported_by": ["faculty", "admin"]
+    },
+    {
+      "key": "loose-railing-library-staircase",
+      "reporter": "student",
+      "title": "Loose railing on library staircase",
+      "description": "A section of the metal railing on the library staircase between the first and second floors is loose and wobbles when held.",
+      "category": "other",
+      "priority": "medium",
+      "status": "resolved",
+      "location_id": "library",
+      "location_detail": "Staircase between first and second floors",
+      "photo": null,
+      "age_hours": 130,
+      "resolved_after_hours": 72,
+      "history": [
+        {"status": "pending", "note": "", "by": "student", "after_hours": 0},
+        {"status": "in_progress", "note": "Area cordoned off and welder scheduled.", "by": "admin", "after_hours": 20},
+        {"status": "resolved", "note": "Railing welded, repainted and secured.", "by": "admin", "after_hours": 72}
+      ],
+      "supported_by": ["faculty"]
+    }
+  ]
+}

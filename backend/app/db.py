@@ -1,0 +1,126 @@
+"""SQLite connection, schema DDL, and transaction helpers.
+
+No FastAPI imports. Connections are opened in autocommit mode
+(isolation_level=None) so multi-statement writes use an explicit
+``BEGIN IMMEDIATE`` transaction via ``tx()``.
+"""
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+CONNECT_TIMEOUT_SECONDS = 5.0
+BUSY_TIMEOUT_MS = 5000
+
+SCHEMA_SQL = """
+-- users ------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    name          TEXT    NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 80),
+    email         TEXT    NOT NULL COLLATE NOCASE UNIQUE CHECK (length(email) <= 254),
+    password_hash TEXT    NOT NULL,
+    role          TEXT    NOT NULL CHECK (role IN ('student','faculty','admin')),
+    created_at    TEXT    NOT NULL
+);
+
+-- issues -----------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS issues (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    title           TEXT    NOT NULL CHECK (length(title) BETWEEN 5 AND 120),
+    description     TEXT    NOT NULL CHECK (length(description) BETWEEN 10 AND 1000),
+    category        TEXT    NOT NULL CHECK (category IN ('water','electricity','waste','green_space','other')),
+    priority        TEXT    NOT NULL CHECK (priority IN ('low','medium','high')),
+    status          TEXT    NOT NULL DEFAULT 'pending'
+                            CHECK (status IN ('pending','in_progress','resolved')),
+    location_id     TEXT    NOT NULL CHECK (location_id IN (
+                        'main_block','cse_block','library','labs','canteen',
+                        'boys_hostel','girls_hostel','sports_ground','parking','garden')),
+    location_detail TEXT    NOT NULL DEFAULT '' CHECK (length(location_detail) <= 120),
+    reporter_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    photo           TEXT             CHECK (photo IS NULL OR length(photo) <= 2000000),
+    created_at      TEXT    NOT NULL,
+    updated_at      TEXT    NOT NULL,
+    resolved_at     TEXT,
+    -- invariant: resolved_at is set if and only if status = 'resolved'
+    CHECK ((status = 'resolved') = (resolved_at IS NOT NULL))
+);
+
+CREATE INDEX IF NOT EXISTS idx_issues_created  ON issues(created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS idx_issues_status   ON issues(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_issues_category ON issues(category, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_issues_location ON issues(location_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_issues_reporter ON issues(reporter_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_issues_resolved ON issues(resolved_at) WHERE resolved_at IS NOT NULL;
+
+-- issue_history ----------------------------------------------------------
+CREATE TABLE IF NOT EXISTS issue_history (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    issue_id    INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    status      TEXT    NOT NULL CHECK (status IN ('pending','in_progress','resolved')),
+    note        TEXT    NOT NULL DEFAULT '' CHECK (length(note) <= 500),
+    by_user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    created_at  TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_history_issue ON issue_history(issue_id, created_at, id);
+
+-- issue_supports ---------------------------------------------------------
+CREATE TABLE IF NOT EXISTS issue_supports (
+    issue_id   INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT    NOT NULL,
+    PRIMARY KEY (issue_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_supports_user ON issue_supports(user_id);
+"""
+
+
+def _is_memory(path: str | Path) -> bool:
+    text = str(path)
+    return text == ":memory:" or text.startswith("file::memory:")
+
+
+def connect(path: str | Path) -> sqlite3.Connection:
+    """Open a connection with the PRAGMAs every query path relies on."""
+    conn = sqlite3.connect(
+        str(path),
+        timeout=CONNECT_TIMEOUT_SECONDS,
+        isolation_level=None,
+        check_same_thread=False,
+    )
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")  # must match BUSY_TIMEOUT_MS
+    return conn
+
+
+def init_db(path: str | Path) -> None:
+    """Create parent dir, enable WAL for file DBs, and apply idempotent DDL."""
+    memory = _is_memory(path)
+    if not memory:
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    conn = connect(path)
+    try:
+        if not memory:
+            conn.execute("PRAGMA journal_mode = WAL")
+        conn.executescript(SCHEMA_SQL)
+    finally:
+        conn.close()
+
+
+@contextmanager
+def tx(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    """Run a write transaction with BEGIN IMMEDIATE; commit or roll back."""
+    if conn.in_transaction:
+        raise RuntimeError("nested transaction is not supported")
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+    else:
+        if conn.in_transaction:
+            conn.execute("COMMIT")

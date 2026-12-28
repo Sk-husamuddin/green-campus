@@ -1,0 +1,124 @@
+{
+  "items": [
+    {
+      "id": "water-1",
+      "category": "water",
+      "title": "Report leaks the moment you spot them",
+      "text": "A dripping tap can waste several litres a day. Note the exact location and report it so maintenance can fix it quickly.",
+      "sdgs": [6, 12],
+      "reason": "Fixing leaks cuts water waste and the energy used to pump and treat water."
+    },
+    {
+      "id": "water-2",
+      "category": "water",
+      "title": "Use refill stations instead of buying bottled water",
+      "text": "Carry a reusable bottle and refill it at campus water stations. It reduces plastic waste and keeps water use visible.",
+      "sdgs": [6, 12],
+      "reason": null
+    },
+    {
+      "id": "water-3",
+      "category": "water",
+      "title": "Keep drains clear of litter and leaves",
+      "text": "Drains blocked by litter or leaves overflow quickly after rain. Report blocked drains and put waste in the right bins.",
+      "sdgs": [6, 12],
+      "reason": "Clear drains prevent local flooding and dirty water runoff."
+    },
+    {
+      "id": "electricity-1",
+      "category": "electricity",
+      "title": "Switch off lights and fans when a room is empty",
+      "text": "Make the last person out check lights, fans and projectors. A simple habit cuts campus energy use every day.",
+      "sdgs": [7, 13],
+      "reason": "Saving electricity reduces emissions from power generation."
+    },
+    {
+      "id": "electricity-2",
+      "category": "electricity",
+      "title": "Report flickering lights and sparking sockets immediately",
+      "text": "Flickering lights, hot plugs and sparking sockets are fire risks. Keep clear and report them to maintenance right away.",
+      "sdgs": [7, 13],
+      "reason": "Electrical faults are a leading cause of campus fires."
+    },
+    {
+      "id": "electricity-3",
+      "category": "electricity",
+      "title": "Use natural light during the day",
+      "text": "Open curtains and switch off unnecessary lights when daylight is enough for the room.",
+      "sdgs": [7, 13],
+      "reason": null
+    },
+    {
+      "id": "waste-1",
+      "category": "waste",
+      "title": "Separate wet, dry and recyclable waste",
+      "text": "Use the labelled bins in the canteen and hostels. Rinse and flatten bottles before recycling.",
+      "sdgs": [11, 12],
+      "reason": "Segregated waste is much easier to recycle or compost."
+    },
+    {
+      "id": "waste-2",
+      "category": "waste",
+      "title": "Carry a reusable bottle, bag and lunch box",
+      "text": "Single-use plastic is a big part of campus litter. A small kit in your bag prevents it at the source.",
+      "sdgs": [11, 12],
+      "reason": null
+    },
+    {
+      "id": "waste-3",
+      "category": "waste",
+      "title": "Organise a clean-up hour for your block",
+      "text": "Pick a weekly slot for your class or hostel floor to clear litter around bins and shared spaces.",
+      "sdgs": [11, 12],
+      "reason": "Regular clean-ups keep shared spaces usable and cut pest problems."
+    },
+    {
+      "id": "green_space-1",
+      "category": "green_space",
+      "title": "Adopt a garden bed with your class",
+      "text": "Take responsibility for a small patch: water it, remove weeds and report damaged plants.",
+      "sdgs": [11, 13],
+      "reason": "Caring for local green spaces cools campus and supports biodiversity."
+    },
+    {
+      "id": "green_space-2",
+      "category": "green_space",
+      "title": "Water plants early in the morning",
+      "text": "Early watering loses less water to evaporation and gives roots time to absorb it.",
+      "sdgs": [11, 13],
+      "reason": "Efficient watering saves treated water."
+    },
+    {
+      "id": "green_space-3",
+      "category": "green_space",
+      "title": "Protect young trees and saplings",
+      "text": "Report damaged saplings and keep footpaths clear. Use stakes and guards where needed.",
+      "sdgs": [11, 13],
+      "reason": null
+    },
+    {
+      "id": "other-1",
+      "category": "other",
+      "title": "Report broken furniture and fixtures",
+      "text": "Loose railings, broken benches and damaged boards can hurt someone. Report them with a clear location.",
+      "sdgs": [11],
+      "reason": "Safe shared spaces are part of a sustainable campus."
+    },
+    {
+      "id": "other-2",
+      "category": "other",
+      "title": "Share a lift or cycle to campus",
+      "text": "Team up with classmates for shared rides or cycle short distances to cut daily travel emissions.",
+      "sdgs": [11],
+      "reason": null
+    },
+    {
+      "id": "other-3",
+      "category": "other",
+      "title": "Keep emergency supplies in labs and hostels",
+      "text": "Check that first-aid kits and fire extinguishers are present, stocked and in date.",
+      "sdgs": [11],
+      "reason": "Preparedness protects people when accidents happen."
+    }
+  ]
+}

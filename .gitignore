@@ -1,0 +1,28 @@
+# Environment files
+.env
+.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Backend runtime data
+backend/var/*
+!backend/var/.gitkeep
+*.db
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Node / frontend build
+node_modules/
+frontend/dist/
+
+# Tooling / archives
+.opencode/
+*.zip

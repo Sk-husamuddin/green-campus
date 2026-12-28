@@ -1,0 +1,56 @@
+{
+  "categories": {
+    "water": [
+      "water", "leak", "leaking", "leakage", "tap", "taps", "pipe", "pipes", "drain", "drains",
+      "washroom", "restroom", "toilet", "cooler", "tank", "overhead", "flood", "flooding",
+      "drip", "dripping", "running", "overflowing", "basin", "plumbing", "plumber", "valve"
+    ],
+    "electricity": [
+      "electricity", "electric", "electrical", "light", "lights", "bulb", "bulbs", "tube",
+      "fan", "fans", "socket", "sockets", "plug", "wire", "wires", "wiring", "cable", "power",
+      "outage", "switch", "switches", "switchboard", "spark", "sparks", "sparking", "sparked",
+      "flicker", "flickering", "voltage", "generator", "lamp", "post", "choke", "burnt"
+    ],
+    "waste": [
+      "waste", "garbage", "trash", "litter", "littering", "bin", "bins", "dump", "dumped",
+      "dumping", "plastic", "recycle", "recycling", "disposal", "compost", "fly", "flies",
+      "smell", "wrapper", "wrappers", "bottle", "bottles", "housekeeping", "pickup"
+    ],
+    "green_space": [
+      "tree", "trees", "plant", "plants", "sapling", "saplings", "garden", "lawn", "grass",
+      "hedge", "leaf", "leaves", "branch", "branches", "shrub", "flower", "flowers", "overgrown",
+      "footpath", "trimming", "stake", "sport", "field", "bed", "weeds"
+    ],
+    "other": []
+  },
+  "priorities": {
+    "high": [
+      "fire", "smoke", "shock", "spark", "sparks", "sparking", "sparked", "exposed", "wire",
+      "flood", "flooding", "burst", "emergency", "hazard", "danger", "dangerous", "injury",
+      "injured", "sewage", "outage", "no water", "unsafe", "collapsed", "broken glass",
+      "chemical", "burnt", "safety risk", "first-aid", "first aid"
+    ],
+    "medium": [
+      "broken", "damaged", "leak", "leaking", "blocked", "blocking", "overflow", "overflowing",
+      "flickering", "not working", "out of order", "cracked", "loose", "missing", "dirty",
+      "smell", "noise", "stuck", "continuous", "continuously", "constant", "constantly",
+      "pooling", "slippery", "wobbles", "waste"
+    ],
+    "low": []
+  },
+  "default_category": "other",
+  "default_priority": "medium",
+  "min_keyword_length": 3,
+  "max_reason_length": 300,
+  "stopwords": [
+    "the", "and", "for", "with", "this", "that", "from", "near", "have", "has", "are", "was",
+    "were", "not", "but", "its", "into", "over", "under", "very", "much", "there", "here",
+    "our", "their", "they", "them", "been", "being", "will", "would", "could", "should",
+    "can", "may", "might", "all", "any", "some", "more", "most", "about", "around", "after",
+    "before", "when", "where", "which", "who", "why", "how", "also", "too", "just", "than",
+    "then", "now", "only", "own", "same", "such", "both", "each", "few", "other", "again",
+    "once", "off", "out", "up", "down", "on", "in", "at", "to", "of", "a", "an", "is", "it",
+    "be", "by", "as", "or", "if", "we", "you", "i", "he", "she", "his", "her", "my", "me",
+    "us", "do", "does", "did"
+  ]
+}
