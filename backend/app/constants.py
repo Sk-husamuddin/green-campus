@@ -17,6 +17,7 @@ CATEGORY_LABELS: dict[str, str] = {
 STATUS_LABELS: dict[str, str] = {
     "pending": "Pending",
     "in_progress": "In Progress",
+    "awaiting_verification": "Awaiting Verification",
     "resolved": "Resolved",
 }
 

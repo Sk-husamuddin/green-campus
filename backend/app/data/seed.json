@@ -5,21 +5,64 @@
       "name": "Aarav Sharma",
       "email": "admin@greencampus.edu",
       "password": "Admin@123",
-      "role": "admin"
+      "role": "admin",
+      "department": ""
     },
     {
       "key": "student",
       "name": "Priya Nair",
       "email": "student@greencampus.edu",
       "password": "Student@123",
-      "role": "student"
+      "role": "student",
+      "department": ""
     },
     {
       "key": "faculty",
       "name": "Dr. Meera Iyer",
       "email": "faculty@greencampus.edu",
       "password": "Faculty@123",
-      "role": "faculty"
+      "role": "faculty",
+      "department": ""
+    },
+    {
+      "key": "water_staff",
+      "name": "Ravi Kumar",
+      "email": "water.staff@greencampus.edu",
+      "password": "Staff@123",
+      "role": "staff",
+      "department": "water"
+    },
+    {
+      "key": "electricity_staff",
+      "name": "Suresh Reddy",
+      "email": "electricity.staff@greencampus.edu",
+      "password": "Staff@123",
+      "role": "staff",
+      "department": "electricity"
+    },
+    {
+      "key": "waste_staff",
+      "name": "Kavitha Devi",
+      "email": "waste.staff@greencampus.edu",
+      "password": "Staff@123",
+      "role": "staff",
+      "department": "waste"
+    },
+    {
+      "key": "green_staff",
+      "name": "Ramesh Naidu",
+      "email": "green.staff@greencampus.edu",
+      "password": "Staff@123",
+      "role": "staff",
+      "department": "green_space"
+    },
+    {
+      "key": "maintenance_staff",
+      "name": "Kiran Rao",
+      "email": "maintenance.staff@greencampus.edu",
+      "password": "Staff@123",
+      "role": "staff",
+      "department": "other"
     }
   ],
   "issues": [
@@ -31,13 +74,14 @@
       "category": "water",
       "priority": "high",
       "status": "in_progress",
+      "assigned_to": "water_staff",
       "location_id": "main_block",
       "location_detail": "Ground-floor washroom, left basin",
       "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
       "age_hours": 30,
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "in_progress", "note": "Plumber assigned; replacement washer requested.", "by": "admin", "after_hours": 4}
+        {"status": "in_progress", "note": "Assigned to Ravi Kumar; plumber requested replacement washer.", "by": "admin", "after_hours": 4}
       ],
       "supported_by": ["faculty"]
     },
@@ -48,13 +92,19 @@
       "description": "The drinking water cooler on the second floor has a broken tap. It runs continuously and wastes a lot of water every hour.",
       "category": "water",
       "priority": "medium",
-      "status": "pending",
+      "status": "awaiting_verification",
+      "assigned_to": "water_staff",
       "location_id": "cse_block",
       "location_detail": "Second-floor lab corridor",
       "photo": null,
+      "resolution_note": "Replaced the broken cooler tap and tested the water flow at the second-floor corridor cooler.",
+      "resolution_photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
       "age_hours": 80,
+      "submitted_after_hours": 76,
       "history": [
-        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0}
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0},
+        {"status": "in_progress", "note": "Assigned to Ravi Kumar.", "by": "admin", "after_hours": 8},
+        {"status": "awaiting_verification", "note": "Replaced the broken cooler tap and tested the water flow at the second-floor corridor cooler.", "by": "water_staff", "after_hours": 76}
       ],
       "supported_by": ["student", "admin"]
     },
@@ -66,13 +116,14 @@
       "category": "water",
       "priority": "low",
       "status": "in_progress",
+      "assigned_to": "water_staff",
       "location_id": "library",
       "location_detail": "First-floor restroom",
       "photo": null,
       "age_hours": 20,
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "in_progress", "note": "Maintenance team notified and valve partly closed.", "by": "admin", "after_hours": 6}
+        {"status": "in_progress", "note": "Assigned to Ravi Kumar; valve partly closed.", "by": "admin", "after_hours": 6}
       ],
       "supported_by": ["faculty"]
     },
@@ -101,13 +152,14 @@
       "category": "electricity",
       "priority": "medium",
       "status": "in_progress",
+      "assigned_to": "electricity_staff",
       "location_id": "main_block",
       "location_detail": "Room 204, second row",
       "photo": null,
       "age_hours": 10,
       "history": [
         {"status": "pending", "note": "", "by": "faculty", "after_hours": 0},
-        {"status": "in_progress", "note": "Electrician inspected the choke and ordered a replacement.", "by": "admin", "after_hours": 3}
+        {"status": "in_progress", "note": "Assigned to Suresh Reddy; electrician inspected the choke and ordered a replacement.", "by": "admin", "after_hours": 3}
       ],
       "supported_by": ["student"]
     },
@@ -118,13 +170,18 @@
       "description": "A cable hanging from the lamp post beside the two-wheeler stand has exposed wires. It looks dangerous, especially after rain.",
       "category": "electricity",
       "priority": "high",
-      "status": "pending",
+      "status": "awaiting_verification",
+      "assigned_to": "electricity_staff",
       "location_id": "parking",
       "location_detail": "Beside the two-wheeler stand",
       "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "resolution_note": "Isolated the exposed lamp-post cable, fitted a weatherproof junction box and taped the live wires safely.",
       "age_hours": 40,
+      "submitted_after_hours": 34,
       "history": [
-        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0}
+        {"status": "pending", "note": "", "by": "faculty", "after_hours": 0},
+        {"status": "in_progress", "note": "Assigned to Suresh Reddy.", "by": "admin", "after_hours": 6},
+        {"status": "awaiting_verification", "note": "Isolated the exposed lamp-post cable, fitted a weatherproof junction box and taped the live wires safely.", "by": "electricity_staff", "after_hours": 34}
       ],
       "supported_by": ["student", "admin"]
     },
@@ -136,15 +193,20 @@
       "category": "electricity",
       "priority": "high",
       "status": "resolved",
+      "assigned_to": "electricity_staff",
       "location_id": "girls_hostel",
       "location_detail": "Common room, TV point",
       "photo": null,
+      "resolution_note": "Replaced the burnt common-room socket and removed the damaged wiring.",
       "age_hours": 60,
+      "submitted_after_hours": 14,
       "resolved_after_hours": 18,
+      "verified_by": "admin",
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "in_progress", "note": "Common room socket isolated at the switchboard.", "by": "admin", "after_hours": 2},
-        {"status": "resolved", "note": "Socket replaced and tested; burnt wiring removed.", "by": "admin", "after_hours": 18}
+        {"status": "in_progress", "note": "Assigned to Suresh Reddy.", "by": "admin", "after_hours": 2},
+        {"status": "awaiting_verification", "note": "Replaced the burnt common-room socket and removed the damaged wiring.", "by": "electricity_staff", "after_hours": 14},
+        {"status": "resolved", "note": "Verified on site; socket replacement tested and safe.", "by": "admin", "after_hours": 18}
       ],
       "supported_by": ["faculty"]
     },
@@ -156,13 +218,14 @@
       "category": "waste",
       "priority": "medium",
       "status": "in_progress",
+      "assigned_to": "waste_staff",
       "location_id": "canteen",
       "location_detail": "Service lane behind the kitchen",
       "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
       "age_hours": 26,
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "in_progress", "note": "Housekeeping scheduled an extra pickup.", "by": "admin", "after_hours": 5}
+        {"status": "in_progress", "note": "Assigned to Kavitha Devi; extra pickup scheduled.", "by": "admin", "after_hours": 5}
       ],
       "supported_by": ["faculty", "admin"]
     },
@@ -191,14 +254,20 @@
       "category": "waste",
       "priority": "low",
       "status": "resolved",
+      "assigned_to": "waste_staff",
       "location_id": "sports_ground",
       "location_detail": "East bleachers",
       "photo": null,
+      "resolution_note": "Cleared all litter from the east bleachers and placed two extra bins near the steps.",
       "age_hours": 110,
+      "submitted_after_hours": 26,
       "resolved_after_hours": 30,
+      "verified_by": "admin",
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "resolved", "note": "Clean-up drive completed and extra bins placed.", "by": "admin", "after_hours": 30}
+        {"status": "in_progress", "note": "Assigned to Kavitha Devi.", "by": "admin", "after_hours": 4},
+        {"status": "awaiting_verification", "note": "Cleared all litter from the east bleachers and placed two extra bins near the steps.", "by": "waste_staff", "after_hours": 26},
+        {"status": "resolved", "note": "Verified clean-up and new bin placement.", "by": "admin", "after_hours": 30}
       ],
       "supported_by": ["faculty"]
     },
@@ -226,14 +295,18 @@
       "description": "The hedge along the path to the boys hostel mess has grown over the footpath. Students walking in the evening have to step onto the road.",
       "category": "green_space",
       "priority": "low",
-      "status": "in_progress",
+      "status": "awaiting_verification",
+      "assigned_to": "green_staff",
       "location_id": "boys_hostel",
       "location_detail": "Path to the mess entrance",
       "photo": null,
+      "resolution_note": "Trimmed the overgrown hedge back from the footpath and cleared the cut branches from the mess entrance.",
       "age_hours": 70,
+      "submitted_after_hours": 66,
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "in_progress", "note": "Gardening team assigned for trimming this week.", "by": "admin", "after_hours": 24}
+        {"status": "in_progress", "note": "Assigned to Ramesh Naidu.", "by": "admin", "after_hours": 24},
+        {"status": "awaiting_verification", "note": "Trimmed the overgrown hedge back from the footpath and cleared the cut branches from the mess entrance.", "by": "green_staff", "after_hours": 66}
       ],
       "supported_by": ["faculty"]
     },
@@ -245,14 +318,20 @@
       "category": "green_space",
       "priority": "low",
       "status": "resolved",
+      "assigned_to": "green_staff",
       "location_id": "sports_ground",
       "location_detail": "North edge of the football field",
       "photo": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "resolution_note": "Replaced the damaged sapling, added fresh soil and staked it with a protective guard.",
       "age_hours": 140,
+      "submitted_after_hours": 42,
       "resolved_after_hours": 48,
+      "verified_by": "admin",
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "resolved", "note": "Sapling replaced and staked with a protective guard.", "by": "admin", "after_hours": 48}
+        {"status": "in_progress", "note": "Assigned to Ramesh Naidu.", "by": "admin", "after_hours": 8},
+        {"status": "awaiting_verification", "note": "Replaced the damaged sapling, added fresh soil and staked it with a protective guard.", "by": "green_staff", "after_hours": 42},
+        {"status": "resolved", "note": "Verified sapling and guard installation.", "by": "admin", "after_hours": 48}
       ],
       "supported_by": ["faculty", "admin"]
     },
@@ -298,13 +377,14 @@
       "category": "other",
       "priority": "high",
       "status": "in_progress",
+      "assigned_to": "maintenance_staff",
       "location_id": "labs",
       "location_detail": "Physics lab store room",
       "photo": null,
       "age_hours": 8,
       "history": [
         {"status": "pending", "note": "", "by": "faculty", "after_hours": 0},
-        {"status": "in_progress", "note": "Replacement kit requested from the central store.", "by": "admin", "after_hours": 2}
+        {"status": "in_progress", "note": "Assigned to Kiran Rao; replacement kit requested from the central store.", "by": "admin", "after_hours": 2}
       ],
       "supported_by": ["student", "admin"]
     },
@@ -316,15 +396,20 @@
       "category": "water",
       "priority": "high",
       "status": "resolved",
+      "assigned_to": "water_staff",
       "location_id": "boys_hostel",
       "location_detail": "First-floor bathroom corridor",
       "photo": null,
+      "resolution_note": "Replaced the leaking overhead pipe joint and leak-tested it at full tank pressure.",
       "age_hours": 150,
+      "submitted_after_hours": 90,
       "resolved_after_hours": 96,
+      "verified_by": "admin",
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "in_progress", "note": "Valve closed and plumber booked for joint replacement.", "by": "admin", "after_hours": 10},
-        {"status": "resolved", "note": "Pipe joint replaced and leak tested.", "by": "admin", "after_hours": 96}
+        {"status": "in_progress", "note": "Assigned to Ravi Kumar; valve closed and plumber booked.", "by": "admin", "after_hours": 10},
+        {"status": "awaiting_verification", "note": "Replaced the leaking overhead pipe joint and leak-tested it at full tank pressure.", "by": "water_staff", "after_hours": 90},
+        {"status": "resolved", "note": "Verified joint replacement and leak test.", "by": "admin", "after_hours": 96}
       ],
       "supported_by": ["faculty", "admin"]
     },
@@ -336,15 +421,20 @@
       "category": "other",
       "priority": "medium",
       "status": "resolved",
+      "assigned_to": "maintenance_staff",
       "location_id": "library",
       "location_detail": "Staircase between first and second floors",
       "photo": null,
+      "resolution_note": "Welded the loose railing section, repainted the joints and secured all brackets.",
       "age_hours": 130,
+      "submitted_after_hours": 64,
       "resolved_after_hours": 72,
+      "verified_by": "admin",
       "history": [
         {"status": "pending", "note": "", "by": "student", "after_hours": 0},
-        {"status": "in_progress", "note": "Area cordoned off and welder scheduled.", "by": "admin", "after_hours": 20},
-        {"status": "resolved", "note": "Railing welded, repainted and secured.", "by": "admin", "after_hours": 72}
+        {"status": "in_progress", "note": "Assigned to Kiran Rao; area cordoned off and welder scheduled.", "by": "admin", "after_hours": 20},
+        {"status": "awaiting_verification", "note": "Welded the loose railing section, repainted the joints and secured all brackets.", "by": "maintenance_staff", "after_hours": 64},
+        {"status": "resolved", "note": "Verified railing strength and paint finish.", "by": "admin", "after_hours": 72}
       ],
       "supported_by": ["faculty"]
     }

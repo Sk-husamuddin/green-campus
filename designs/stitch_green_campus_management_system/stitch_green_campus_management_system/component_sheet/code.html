@@ -1,0 +1,283 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Green Campus — Component Sheet</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bg-inner': '#12223f',
+        'bg-mid': '#091122',
+        'bg-outer': '#050811',
+        'surface': '#091122',
+        'on-surface': '#f4f7fb',
+        'on-surface-muted': '#93a4bc',
+        'surface-card': '#111a2a',
+        'surface-sidebar': '#0f1624',
+        'surface-active': '#293852',
+        'surface-pill': '#0e1524',
+        'outline': '#334155',
+        'primary': '#2788dc',
+        'on-primary': '#1D1D1D',
+        'primary-hover': '#3396ea',
+        'green-action': '#259e58',
+        'on-green-action': '#242424',
+        'green-action-hover': '#2eb567',
+        'biosphere': '#32c36b',
+        'society': '#e87735',
+        'economy': '#d9a72c',
+        'partnership': '#2c88e0',
+        'status-pending': '#d9a72c',
+        'status-progress': '#2c88e0',
+        'status-resolved': '#32c36b',
+        'priority-low': '#64748b',
+        'priority-medium': '#d9a72c',
+        'priority-high': '#ef6844',
+        'overdue': '#ef6844',
+        'danger': '#ef6844',
+      },
+      borderRadius: {
+        'sm': '7px',
+        'DEFAULT': '9px',
+        'md': '10px',
+        'card': '15px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '14px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.018em', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.06em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '200ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-outer: #050811;
+      --bg-mid: #091122;
+      --bg-inner: #12223f;
+      --text-main: #f4f7fb;
+      --text-muted: #93a4bc;
+      --card-bg: rgba(17, 26, 42, 0.88);
+      --card-border: rgba(255, 255, 255, 0.14);
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text-main);
+      background: radial-gradient(circle at 57% 50%, var(--bg-inner) 0%, var(--bg-mid) 44%, var(--bg-outer) 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 15px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    }
+  </style>
+</head>
+<body class="min-h-[1024px] p-8" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="max-w-[1200px] mx-auto flex flex-col gap-6">
+    <!-- Page Header Component -->
+    <header class="glass-card p-6 flex items-center justify-between gap-4">
+      <div>
+        <p class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">Green Campus · UI Kit</p>
+        <h1 class="font-display text-display-lg text-on-surface mt-1" data-design-text-token="display-lg">Component Sheet</h1>
+        <p class="font-body text-body-md text-on-surface-muted mt-1" data-design-text-token="body-md">Reusable dark glassmorphic controls, badges, cards, and system states for all campus views.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="button" class="px-4 py-2.5 rounded bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg border border-white/15 cursor-pointer" data-design-text-token="label-lg">Report Issue</button>
+      </div>
+    </header>
+
+    <!-- Row 1: Buttons + Badges -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+      <!-- Buttons -->
+      <section class="glass-card p-6 flex flex-col gap-4">
+        <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Buttons</h2>
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="px-4 py-2.5 rounded bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg border border-white/15 cursor-pointer" data-design-text-token="label-lg">
+            Primary
+          </button>
+          <button type="button" data-component-id="button-green" data-component-type="button" data-component-variant="green" class="px-4 py-2.5 rounded bg-green-action hover:bg-green-action-hover text-on-green-action font-label text-label-lg border border-white/15 cursor-pointer" data-design-text-token="label-lg">
+            Green Action
+          </button>
+          <button type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="px-4 py-2.5 rounded bg-surface-pill hover:bg-surface-active text-on-surface font-label text-label-lg border border-white/15 cursor-pointer" data-design-text-token="label-lg">
+            Secondary
+          </button>
+          <button type="button" data-component-id="button-danger" data-component-type="button" data-component-variant="destructive" class="px-4 py-2.5 rounded bg-transparent hover:bg-danger/15 text-danger font-label text-label-lg border border-danger/60 cursor-pointer" data-design-text-token="label-lg">
+            Danger Outline
+          </button>
+          <button type="button" data-component-id="button-disabled" data-component-type="button" data-component-variant="primary" disabled class="px-4 py-2.5 rounded bg-surface-active/50 text-on-surface-muted font-label text-label-lg border border-white/10 opacity-50 cursor-not-allowed" data-design-text-token="label-lg">
+            Disabled
+          </button>
+        </div>
+      </section>
+
+      <!-- Status, Priority & Overdue Badges -->
+      <section class="glass-card p-6 flex flex-col gap-4">
+        <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Status, Priority &amp; Overdue</h2>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span data-component-id="badge-pending" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-status-pending/15 border border-status-pending/35 text-status-pending font-label text-label-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-pending"></span>
+            <span data-design-text-token="label-sm">Pending</span>
+          </span>
+          <span data-component-id="badge-progress" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-status-progress/20 border border-status-progress/45 text-on-surface font-label text-label-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-progress"></span>
+            <span data-design-text-token="label-sm">In Progress</span>
+          </span>
+          <span data-component-id="badge-resolved" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-status-resolved/15 border border-status-resolved/35 text-status-resolved font-label text-label-sm">
+            <span class="w-1.5 h-1.5 rounded-full bg-status-resolved"></span>
+            <span data-design-text-token="label-sm">Resolved</span>
+          </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-priority-low/20 border border-priority-low/45 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Low</span>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-priority-medium/15 border border-priority-medium/35 text-priority-medium font-label text-label-sm" data-design-text-token="label-sm">Medium</span>
+          <span class="inline-flex items-center px-2.5 py-1 rounded-full bg-priority-high/20 border border-priority-high/45 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">High</span>
+          <span data-component-id="badge-overdue" data-component-type="badge" data-component-variant="error" class="inline-flex items-center px-2.5 py-1 rounded-full bg-overdue/20 border border-overdue/50 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Overdue</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Row 2: Form Controls + Cards -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+      <!-- Form Controls -->
+      <section class="glass-card p-6 flex flex-col gap-4">
+        <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Form Controls</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Location</span>
+            <input type="text" placeholder="e.g. CSE Block, 2nd Floor" class="w-full px-3.5 py-2 rounded bg-surface-pill border border-white/15 text-on-surface placeholder-on-surface-muted font-body text-body-md focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+          </label>
+          <label class="flex flex-col gap-1.5">
+            <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Category</span>
+            <select class="w-full px-3.5 py-2 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-body-md focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+              <option>Water</option>
+              <option>Electricity</option>
+              <option>Waste</option>
+              <option>Green Space</option>
+              <option>Other</option>
+            </select>
+          </label>
+        </div>
+        <label class="flex flex-col gap-1.5">
+          <span class="font-label text-label-lg text-on-surface" data-design-text-token="label-lg">Description (Error State)</span>
+          <textarea rows="2" aria-invalid="true" class="w-full px-3.5 py-2 rounded bg-surface-pill border border-danger text-on-surface font-body text-body-md focus:outline-none focus:border-danger focus-visible:ring-2 focus-visible:ring-danger">Water tap dripping</textarea>
+          <span role="alert" class="font-body text-body-sm text-danger" data-design-text-token="body-sm">Inline error: Please include floor number and urgency level.</span>
+        </label>
+      </section>
+
+      <!-- Stat Card + Issue Card -->
+      <section class="flex flex-col gap-4">
+        <div class="grid grid-cols-2 gap-4">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="glass-card p-5 flex flex-col gap-1.5">
+            <span class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">Total Reports</span>
+            <p class="font-display text-display-lg text-on-surface tabular-nums" data-design-text-token="display-lg">42</p>
+            <span class="font-body text-body-sm text-status-resolved" data-design-text-token="body-sm">18 resolved this month</span>
+          </article>
+          <article data-component-id="card-elevated-2" data-component-type="card" data-component-variant="elevated" class="glass-card p-5 flex flex-col gap-1.5">
+            <span class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">Avg Resolution</span>
+            <p class="font-display text-display-lg text-on-surface tabular-nums" data-design-text-token="display-lg">1.8d</p>
+            <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Target under 3 days</span>
+          </article>
+        </div>
+
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="glass-card p-5 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <span class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">Water · Library</span>
+              <h3 class="font-title text-title-md text-on-surface mt-0.5" data-design-text-token="title-md">Refill station valve leak in Library</h3>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="px-2 py-0.5 rounded-full bg-status-pending/15 border border-status-pending/35 text-status-pending font-label text-label-sm" data-design-text-token="label-sm">Pending</span>
+              <span class="px-2 py-0.5 rounded-full bg-overdue/20 border border-overdue/50 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Overdue</span>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <span class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">High priority · Reported 4d ago</span>
+            <button type="button" class="px-3 py-1.5 rounded bg-primary hover:bg-primary-hover text-on-primary font-label text-body-sm cursor-pointer" data-design-text-token="body-sm">Inspect</button>
+          </div>
+        </article>
+      </section>
+    </div>
+
+    <!-- Row 3: Loading Skeleton, Empty State, Error State with Retry -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+      <!-- Loading Skeleton -->
+      <section class="glass-card p-5 flex flex-col gap-3" aria-label="Loading skeleton state">
+        <span class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">Loading Skeleton</span>
+        <div class="h-4 w-2/3 rounded bg-white/10"></div>
+        <div class="h-3 w-full rounded bg-white/5"></div>
+        <div class="h-3 w-5/6 rounded bg-white/5"></div>
+        <div class="mt-2 h-8 w-28 rounded bg-white/10"></div>
+      </section>
+
+      <!-- Empty State -->
+      <section class="glass-card p-5 flex flex-col items-start justify-between gap-3" aria-label="Empty state">
+        <div>
+          <span class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">Empty State</span>
+          <h3 class="font-title text-title-md text-on-surface mt-1.5" data-design-text-token="title-md">No open issues</h3>
+          <p class="font-body text-body-sm text-on-surface-muted mt-1" data-design-text-token="body-sm">All reported campus sustainability issues in this zone are resolved.</p>
+        </div>
+        <button type="button" class="px-3.5 py-2 rounded bg-green-action hover:bg-green-action-hover text-on-green-action font-label text-body-sm cursor-pointer" data-design-text-token="body-sm">Report New Issue</button>
+      </section>
+
+      <!-- Error State with Retry -->
+      <section class="glass-card p-5 flex flex-col items-start justify-between gap-3 border-danger/40" aria-label="Error state">
+        <div>
+          <span class="font-label text-label-sm uppercase text-danger" data-design-text-token="label-sm">Error State</span>
+          <h3 class="font-title text-title-md text-on-surface mt-1.5" data-design-text-token="title-md">Unable to sync reports</h3>
+          <p class="font-body text-body-sm text-on-surface-muted mt-1" data-design-text-token="body-sm">Campus telemetry service timed out. Check connection and try again.</p>
+        </div>
+        <button type="button" class="px-3.5 py-2 rounded bg-transparent hover:bg-danger/15 text-danger border border-danger/60 font-label text-body-sm cursor-pointer" data-design-text-token="body-sm">Retry</button>
+      </section>
+    </div>
+  </div>
+
+
+</body></html>

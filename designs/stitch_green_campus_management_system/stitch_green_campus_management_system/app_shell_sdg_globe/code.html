@@ -1,0 +1,502 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Green Campus — App Shell + SDG Globe</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bg-inner': '#12223f',
+        'bg-mid': '#091122',
+        'bg-outer': '#050811',
+        'surface': '#091122',
+        'on-surface': '#f4f7fb',
+        'on-surface-muted': '#93a4bc',
+        'surface-card': '#111a2a',
+        'surface-sidebar': '#0f1624',
+        'surface-active': '#293852',
+        'surface-pill': '#0e1524',
+        'outline': '#334155',
+        'primary': '#2788dc',
+        'on-primary': '#1D1D1D',
+        'primary-hover': '#3396ea',
+        'green-action': '#259e58',
+        'on-green-action': '#242424',
+        'green-action-hover': '#2eb567',
+        'biosphere': '#32c36b',
+        'society': '#e87735',
+        'economy': '#d9a72c',
+        'partnership': '#2c88e0',
+        'status-pending': '#d9a72c',
+        'status-progress': '#2c88e0',
+        'status-resolved': '#32c36b',
+        'priority-low': '#64748b',
+        'priority-medium': '#d9a72c',
+        'priority-high': '#ef6844',
+        'overdue': '#ef6844',
+        'danger': '#ef6844',
+      },
+      borderRadius: {
+        'sm': '7px',
+        'DEFAULT': '9px',
+        'md': '10px',
+        'card': '15px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '14px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.018em', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.06em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '200ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style data-stitch-css-vh="cf5f902ff6735751===
+    :root {
+      --bg-outer: #050811;
+      --bg-mid: #091122;
+      --bg-inner: #12223f;
+      --sidebar-bg: rgba(15, 22, 36, 0.78);
+      --sidebar-border: rgba(255, 255, 255, 0.09);
+      --nav-active-bg: rgba(41, 56, 82, 0.78);
+      --nav-active-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f4f7fb;
+      --text-muted: #93a4bc;
+      --card-bg: rgba(17, 26, 42, 0.88);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --pill-bg: rgba(14, 21, 36, 0.82);
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, &#34;Segoe UI&#34;, Inter, Roboto, sans-serif;
+      color: var(--text-main);
+      background: radial-gradient(circle at 57% 50%, var(--bg-inner) 0%, var(--bg-mid) 44%, var(--bg-outer) 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      width: 100%;
+      min-height: 100vh;
+      background: radial-gradient(circle at 57% 50%, #142544 0%, #0a1224 44%, #050811 100%);
+    }
+
+    .sidebar {
+      width: 204px;
+      flex-shrink: 0;
+      margin: 14px 0 14px 14px;
+      border-radius: 16px;
+      background: var(--sidebar-bg);
+      border: 1px solid var(--sidebar-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.36);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .nav-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .nav-btn.active {
+      color: var(--text-main);
+      background: var(--nav-active-bg);
+      border-color: var(--nav-active-border);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    .nav-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 15px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    }
+
+    .globe-legend {
+      background: rgba(14, 21, 36, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 11px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
+    }
+
+    .project-btn {
+      background: rgba(18, 27, 44, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    }
+
+    .project-btn:hover {
+      background: rgba(34, 48, 72, 0.94);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+  ">
+    :root {
+      --bg-outer: #050811;
+      --bg-mid: #091122;
+      --bg-inner: #12223f;
+      --sidebar-bg: rgba(15, 22, 36, 0.78);
+      --sidebar-border: rgba(255, 255, 255, 0.09);
+      --nav-active-bg: rgba(41, 56, 82, 0.78);
+      --nav-active-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f4f7fb;
+      --text-muted: #93a4bc;
+      --card-bg: rgba(17, 26, 42, 0.88);
+      --card-border: rgba(255, 255, 255, 0.14);
+      --pill-bg: rgba(14, 21, 36, 0.82);
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text-main);
+      background: radial-gradient(circle at 57% 50%, var(--bg-inner) 0%, var(--bg-mid) 44%, var(--bg-outer) 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      display: flex;
+      width: 100%;
+      min-height: 1024px;
+      background: radial-gradient(circle at 57% 50%, #142544 0%, #0a1224 44%, #050811 100%);
+    }
+
+    .sidebar {
+      width: 204px;
+      flex-shrink: 0;
+      margin: 14px 0 14px 14px;
+      border-radius: 16px;
+      background: var(--sidebar-bg);
+      border: 1px solid var(--sidebar-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.36);
+      padding: 18px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .nav-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .nav-btn.active {
+      color: var(--text-main);
+      background: var(--nav-active-bg);
+      border-color: var(--nav-active-border);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    .nav-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 15px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    }
+
+    .globe-legend {
+      background: rgba(14, 21, 36, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 11px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.38);
+    }
+
+    .project-btn {
+      background: rgba(18, 27, 44, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    }
+
+    .project-btn:hover {
+      background: rgba(34, 48, 72, 0.94);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+  </style>
+</head>
+<body class="min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="app-shell min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Left Floating Glass Sidebar (204px) -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <nav class="flex flex-col gap-1.5" aria-label="Campus modules">
+        <a href="#sdg-globe" class="nav-btn active" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"></circle>
+            <path d="M2.5 12h19"></path>
+            <path d="M12 2.5a14.5 14.5 0 0 1 0 19"></path>
+            <path d="M12 2.5a14.5 14.5 0 0 0 0 19"></path>
+          </svg>
+          <span data-design-text-token="label-lg">SDG Globe</span>
+        </a>
+
+        <a href="#dashboard" class="nav-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+            <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+            <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+          </svg>
+          <span data-design-text-token="label-lg">Dashboard</span>
+        </a>
+
+        <a href="#report-issue" class="nav-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5"></circle>
+            <path d="M12 8v8"></path>
+            <path d="M8 12h8"></path>
+          </svg>
+          <span data-design-text-token="label-lg">Report Issue</span>
+        </a>
+
+        <a href="#issues" class="nav-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 6h11"></path>
+            <path d="M9 12h11"></path>
+            <path d="M9 18h11"></path>
+            <circle cx="4.5" cy="6" r="1"></circle>
+            <circle cx="4.5" cy="12" r="1"></circle>
+            <circle cx="4.5" cy="18" r="1"></circle>
+          </svg>
+          <span data-design-text-token="label-lg">Issues</span>
+        </a>
+
+        <a href="#suggestions" class="nav-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+            <path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path>
+          </svg>
+          <span data-design-text-token="label-lg">Suggestions</span>
+        </a>
+
+        <a href="#manage" class="nav-btn justify-between">
+          <span class="flex items-center gap-2.5">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 2.5l7.5 3.2v5.8c0 4.9-3.2 8.7-7.5 10-4.3-1.3-7.5-5.1-7.5-10V5.7L12 2.5z"></path>
+              <path d="M8.8 12.1l2.2 2.2 4.4-4.4"></path>
+            </svg>
+            <span data-design-text-token="label-lg">Manage</span>
+          </span>
+          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="px-1.5 py-0.5 rounded-full bg-surface-active border border-white/15 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">Admin</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="mt-auto pt-3 border-t border-white/10 flex flex-col gap-2.5">
+        <button type="button" id="sound-toggle-btn" aria-pressed="true" class="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-md border border-white/10 bg-white/5 hover:bg-white/10 text-on-surface font-label text-body-sm transition-colors duration-state-change cursor-pointer">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span data-design-text-token="body-sm">Sound On</span>
+        </button>
+
+        <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-md bg-white/5 border border-white/10">
+          <div class="min-w-0">
+            <p class="font-label text-body-sm text-on-surface truncate" data-design-text-token="body-sm">Maya Lin</p>
+            <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded-full bg-surface-active text-on-surface-muted font-label text-label-sm" data-design-text-token="label-sm">Admin</span>
+          </div>
+          <button type="button" class="px-2 py-1 rounded text-on-surface-muted hover:text-on-surface hover:bg-white/10 font-label text-label-sm transition-colors duration-state-change cursor-pointer" data-design-text-token="label-sm">
+            Logout
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Stage -->
+    <main class="relative flex-1 min-h-[1024px] overflow-hidden flex flex-col justify-between p-6" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <!-- Centered Top Title -->
+      <header class="pt-1 flex flex-col items-center gap-1 text-center z-10">
+        <h1 class="font-display text-display-lg text-on-surface" data-design-text-token="display-lg">How the SDGs Connect Our World</h1>
+        <p class="font-body text-body-md text-on-surface-muted" data-design-text-token="body-md">Interactive 3D Orbital Model</p>
+      </header>
+
+      <!-- Empty Dark Center Area Labeled "3D globe" + Right Floating Glass Card -->
+      <div class="relative flex-1 flex items-center justify-center my-4">
+        <!-- Empty Dark Center -->
+        <div class="flex items-center justify-center w-80 h-80 rounded-full border border-white/10 bg-bg-outer/40" aria-label="3D globe">
+          <span class="font-body text-body-md text-on-surface-muted tracking-wide" data-design-text-token="body-md">3D globe</span>
+        </div>
+
+        <!-- Right Side Glass Card (300px) -->
+        <aside class="glass-card absolute right-1 top-1/2 -translate-y-1/2 w-[300px] p-5 z-10" aria-label="SDG 6 details">
+          <div class="flex items-start gap-3 mb-4">
+            <div class="w-8 h-8 rounded flex items-center justify-center bg-biosphere text-on-green-action shrink-0" aria-hidden="true">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.8S6 10 6 14.5a6 6 0 0 0 12 0C18 10 12 2.8 12 2.8z"></path>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div class="font-label text-label-sm uppercase text-on-surface-muted" data-design-text-token="label-sm">BIOSPHERE</div>
+              <h2 class="font-title text-title-md text-on-surface mt-0.5" data-design-text-token="title-md">SDG 6: Clean Water and Sanitation</h2>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-3">
+            <div>
+              <div class="font-label text-label-sm text-on-surface-muted mb-0.5" data-design-text-token="label-sm">Meaning</div>
+              <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Safe water and toilets for all.</p>
+            </div>
+            <div>
+              <div class="font-label text-label-sm text-on-surface-muted mb-0.5" data-design-text-token="label-sm">Impact</div>
+              <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Protects health and schooling.</p>
+            </div>
+            <div>
+              <div class="font-label text-label-sm text-on-surface-muted mb-0.5" data-design-text-token="label-sm">Action</div>
+              <p class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Fix leaks, reuse water.</p>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-white/10">
+            <p class="font-body text-body-sm text-on-surface-muted tabular-nums" data-design-text-token="body-sm">Total reports 6 · Resolved 2</p>
+          </div>
+
+          <div class="mt-4 flex flex-col gap-2">
+            <button type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full py-2.5 px-4 rounded bg-primary hover:bg-primary-hover text-on-primary font-label text-label-lg border border-white/15 transition-colors duration-state-change cursor-pointer" data-design-text-token="label-lg">
+              Open Dashboard
+            </button>
+            <button type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full py-2.5 px-4 rounded bg-surface-pill hover:bg-surface-active text-on-surface font-label text-label-lg border border-white/15 transition-colors duration-state-change cursor-pointer" data-design-text-token="label-lg">
+              Explore scene
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Bottom Bar: Center Legend Pill + Right "Our Project" Button -->
+      <footer class="relative flex items-center justify-center pb-1 z-10">
+        <div class="globe-legend flex items-center gap-1.5 px-2.5 py-1.5" role="group" aria-label="Filter SDGs by pillar">
+          <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm hover:bg-white/5 text-on-surface font-label text-body-sm cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-biosphere"></span>
+            <span data-design-text-token="body-sm">Biosphere</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm hover:bg-white/5 text-on-surface font-label text-body-sm cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-society"></span>
+            <span data-design-text-token="body-sm">Society</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm hover:bg-white/5 text-on-surface font-label text-body-sm cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-economy"></span>
+            <span data-design-text-token="body-sm">Economy</span>
+          </button>
+          <button type="button" class="inline-flex items-center gap-2 px-2.5 py-1 rounded-sm hover:bg-white/5 text-on-surface font-label text-body-sm cursor-pointer">
+            <span class="w-2.5 h-2.5 rounded-full bg-partnership"></span>
+            <span data-design-text-token="body-sm">Partnership</span>
+          </button>
+        </div>
+
+        <button type="button" class="project-btn absolute right-1 px-4 py-2.5 text-on-surface font-label text-body-sm transition-colors duration-state-change cursor-pointer" data-design-text-token="body-sm">
+          Our Project
+        </button>
+      </footer>
+    </main>
+  </div>
+
+
+</body></html>

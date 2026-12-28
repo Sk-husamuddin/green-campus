@@ -32,7 +32,10 @@ PROTECTED_ENDPOINTS: list[tuple[str, str, dict | None]] = [
     ),
     ("GET", "/api/issues", None),
     ("GET", "/api/issues/1", None),
+    ("GET", "/api/staff", None),
     ("PATCH", "/api/issues/1", {"status": "in_progress"}),
+    ("POST", "/api/issues/1/submit-resolution", {"note": "Fixed the issue."}),
+    ("POST", "/api/issues/1/verify", {"approved": True}),
     ("POST", "/api/issues/1/support", None),
     ("POST", "/api/reset", None),
 ]
@@ -81,6 +84,7 @@ def test_student_and_faculty_forbidden_on_admin_endpoints(client: TestClient) ->
         "faculty": _login(
             client, "faculty@greencampus.edu", "Faculty@123"
         ),
+        "staff": _login(client, "water.staff@greencampus.edu", "Staff@123"),
     }
     for role, token in tokens.items():
         patched = client.patch(
@@ -92,6 +96,33 @@ def test_student_and_faculty_forbidden_on_admin_endpoints(client: TestClient) ->
 
         reset = client.post("/api/reset", headers=_bearer(token))
         _assert_error_envelope(reset, 403, "forbidden")
+
+        staff_list = client.get("/api/staff", headers=_bearer(token))
+        _assert_error_envelope(staff_list, 403, "forbidden")
+
+        verified = client.post(
+            "/api/issues/1/verify",
+            json={"approved": True},
+            headers=_bearer(token),
+        )
+        _assert_error_envelope(verified, 403, "forbidden")
+
+    # Non-staff may not submit staff resolutions.
+    for role in ("student", "faculty"):
+        submitted = client.post(
+            "/api/issues/1/submit-resolution",
+            json={"note": "Attempted resolution by non-staff."},
+            headers=_bearer(tokens[role]),
+        )
+        _assert_error_envelope(submitted, 403, "forbidden")
+    # Admin is not staff either.
+    admin_token = _login(client, "admin@greencampus.edu", "Admin@123")
+    admin_submit = client.post(
+        "/api/issues/1/submit-resolution",
+        json={"note": "Attempted resolution by admin."},
+        headers=_bearer(admin_token),
+    )
+    _assert_error_envelope(admin_submit, 403, "forbidden")
 
 
 # ---------------------------------------------------------------------- CORS

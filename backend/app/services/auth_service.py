@@ -32,6 +32,7 @@ def _row_to_user(row: sqlite3.Row) -> User:
         name=row["name"],
         email=row["email"],
         role=Role(row["role"]),
+        department=row["department"] or "",
     )
 
 
@@ -42,7 +43,7 @@ def register(
     now: datetime | None = None,
 ) -> AuthResponse:
     """Create a user account and return a bearer token + User."""
-    if payload.role is Role.admin:
+    if payload.role in (Role.admin, Role.staff):
         # Empty server-side ADMIN_CODE fails closed. Constant-time comparison.
         if not settings.admin_code or not hmac.compare_digest(
             (payload.admin_code or "").encode("utf-8"),
@@ -53,17 +54,19 @@ def register(
     reference = _reference_now(now)
     password_hash = hash_password(payload.password)  # expensive; outside tx()
     created_at = to_iso(reference)
+    department = ""
 
     try:
         with db.tx(conn):
             cursor = conn.execute(
-                "INSERT INTO users (name, email, password_hash, role, created_at)"
-                " VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO users (name, email, password_hash, role, department, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     payload.name,
                     payload.email,
                     password_hash,
                     payload.role.value,
+                    department,
                     created_at,
                 ),
             )
@@ -79,6 +82,7 @@ def register(
             name=payload.name,
             email=payload.email,
             role=payload.role,
+            department=department,
         ),
     )
 
@@ -94,7 +98,8 @@ def login(
     Unknown email and wrong password produce the same generic 401.
     """
     row = conn.execute(
-        "SELECT id, name, email, role, password_hash FROM users WHERE email = ?",
+        "SELECT id, name, email, role, department, password_hash"
+        " FROM users WHERE email = ?",
         (payload.email,),
     ).fetchone()
     if row is None or not verify_password(payload.password, row["password_hash"]):

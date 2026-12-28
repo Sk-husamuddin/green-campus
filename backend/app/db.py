@@ -21,7 +21,8 @@ CREATE TABLE IF NOT EXISTS users (
     name          TEXT    NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 80),
     email         TEXT    NOT NULL COLLATE NOCASE UNIQUE CHECK (length(email) <= 254),
     password_hash TEXT    NOT NULL,
-    role          TEXT    NOT NULL CHECK (role IN ('student','faculty','admin')),
+    role          TEXT    NOT NULL CHECK (role IN ('student','faculty','admin','staff')),
+    department    TEXT    NOT NULL DEFAULT '',
     created_at    TEXT    NOT NULL
 );
 
@@ -33,13 +34,19 @@ CREATE TABLE IF NOT EXISTS issues (
     category        TEXT    NOT NULL CHECK (category IN ('water','electricity','waste','green_space','other')),
     priority        TEXT    NOT NULL CHECK (priority IN ('low','medium','high')),
     status          TEXT    NOT NULL DEFAULT 'pending'
-                            CHECK (status IN ('pending','in_progress','resolved')),
+                            CHECK (status IN ('pending','in_progress',
+                                              'awaiting_verification','resolved')),
     location_id     TEXT    NOT NULL CHECK (location_id IN (
                         'main_block','cse_block','library','labs','canteen',
                         'boys_hostel','girls_hostel','sports_ground','parking','garden')),
     location_detail TEXT    NOT NULL DEFAULT '' CHECK (length(location_detail) <= 120),
     reporter_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    assigned_to_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
     photo           TEXT             CHECK (photo IS NULL OR length(photo) <= 2000000),
+    resolution_note TEXT    NOT NULL DEFAULT '',
+    resolution_photo TEXT            CHECK (resolution_photo IS NULL OR length(resolution_photo) <= 2000000),
+    submitted_at    TEXT,
+    verified_by_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at      TEXT    NOT NULL,
     updated_at      TEXT    NOT NULL,
     resolved_at     TEXT,
@@ -52,13 +59,15 @@ CREATE INDEX IF NOT EXISTS idx_issues_status   ON issues(status, created_at DESC
 CREATE INDEX IF NOT EXISTS idx_issues_category ON issues(category, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_issues_location ON issues(location_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_issues_reporter ON issues(reporter_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_issues_assigned ON issues(assigned_to_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_issues_resolved ON issues(resolved_at) WHERE resolved_at IS NOT NULL;
 
 -- issue_history ----------------------------------------------------------
 CREATE TABLE IF NOT EXISTS issue_history (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     issue_id    INTEGER NOT NULL REFERENCES issues(id) ON DELETE CASCADE,
-    status      TEXT    NOT NULL CHECK (status IN ('pending','in_progress','resolved')),
+    status      TEXT    NOT NULL CHECK (status IN ('pending','in_progress',
+                                                   'awaiting_verification','resolved')),
     note        TEXT    NOT NULL DEFAULT '' CHECK (length(note) <= 500),
     by_user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     created_at  TEXT    NOT NULL
@@ -95,6 +104,48 @@ def connect(path: str | Path) -> sqlite3.Connection:
     return conn
 
 
+_REQUIRED_USER_COLUMNS = {"department"}
+_REQUIRED_ISSUE_COLUMNS = {
+    "assigned_to_id",
+    "resolution_note",
+    "resolution_photo",
+    "submitted_at",
+    "verified_by_id",
+}
+
+
+def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
+    return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+
+
+def _verify_schema(conn: sqlite3.Connection, path: str | Path) -> None:
+    """Fail fast with a clear message when an older DB lacks the new schema."""
+    problems: list[str] = []
+    if not _REQUIRED_USER_COLUMNS <= _table_columns(conn, "users"):
+        problems.append("users.department")
+    if not _REQUIRED_ISSUE_COLUMNS <= _table_columns(conn, "issues"):
+        problems.append("issues accountability columns")
+    table_sql = {
+        row["name"]: (row["sql"] or "")
+        for row in conn.execute(
+            "SELECT name, sql FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+    }
+    if "'staff'" not in table_sql.get("users", ""):
+        problems.append("users role CHECK (staff)")
+    if "'awaiting_verification'" not in table_sql.get("issues", ""):
+        problems.append("issues status CHECK (awaiting_verification)")
+    if "'awaiting_verification'" not in table_sql.get("issue_history", ""):
+        problems.append("issue_history status CHECK (awaiting_verification)")
+    if problems:
+        raise RuntimeError(
+            f"Database at {path} uses an older schema and is missing: "
+            + ", ".join(problems)
+            + ". Delete that SQLite file (and its -wal/-shm files) and restart "
+            "the backend to recreate and reseed it with the accountability workflow."
+        )
+
+
 def init_db(path: str | Path) -> None:
     """Create parent dir, enable WAL for file DBs, and apply idempotent DDL."""
     memory = _is_memory(path)
@@ -104,7 +155,16 @@ def init_db(path: str | Path) -> None:
     try:
         if not memory:
             conn.execute("PRAGMA journal_mode = WAL")
+        existing_tables = {
+            row["name"]
+            for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        if existing_tables & {"users", "issues", "issue_history"}:
+            _verify_schema(conn, path)
         conn.executescript(SCHEMA_SQL)
+        _verify_schema(conn, path)
     finally:
         conn.close()
 

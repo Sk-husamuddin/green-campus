@@ -39,4 +39,5 @@ def me(current_user: CurrentUser = Depends(get_current_user)) -> User:
         name=current_user.name,
         email=current_user.email,
         role=current_user.role,
+        department=current_user.department,
     )

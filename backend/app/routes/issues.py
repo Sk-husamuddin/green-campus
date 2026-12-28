@@ -12,7 +12,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Path, Query, Request
 
 from app.config import Settings
-from app.deps import CurrentUser, get_current_user, get_db, require_admin
+from app.deps import (
+    CurrentUser,
+    get_current_user,
+    get_db,
+    require_admin,
+    require_staff,
+)
 from app.schemas import (
     AnalyzeResponse,
     Category,
@@ -23,8 +29,10 @@ from app.schemas import (
     IssueListResponse,
     IssueUpdateRequest,
     LocationId,
+    ResolutionSubmitRequest,
     Status,
     SupportResponse,
+    VerifyRequest,
 )
 from app.services import issue_service, triage_service
 
@@ -49,6 +57,7 @@ def list_issues(
     status: Status | None = None,
     q: str | None = Query(default=None, max_length=200),
     mine: bool = False,
+    assigned_to_me: bool = False,
     sort: Literal["newest", "priority"] = "newest",
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=50),
@@ -61,6 +70,7 @@ def list_issues(
         status=status,
         q=q,
         mine=mine,
+        assigned_to_me=assigned_to_me,
         sort=sort,
         page=page,
         page_size=page_size,
@@ -96,6 +106,30 @@ def update_issue(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> IssueDetail:
     return issue_service.update_issue(conn, issue_id, current_user.id, payload)
+
+
+@router.post("/{issue_id}/submit-resolution", response_model=IssueDetail)
+def submit_resolution(
+    issue_id: IssueId,
+    payload: ResolutionSubmitRequest,
+    current_user: CurrentUser = Depends(require_staff),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> IssueDetail:
+    return issue_service.submit_resolution(
+        conn, issue_id, current_user.id, payload
+    )
+
+
+@router.post("/{issue_id}/verify", response_model=IssueDetail)
+def verify_issue(
+    issue_id: IssueId,
+    payload: VerifyRequest,
+    current_user: CurrentUser = Depends(require_admin),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> IssueDetail:
+    return issue_service.verify_issue(
+        conn, issue_id, current_user.id, payload
+    )
 
 
 @router.post("/{issue_id}/support", response_model=SupportResponse)

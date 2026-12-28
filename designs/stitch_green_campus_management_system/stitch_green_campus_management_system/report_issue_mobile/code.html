@@ -1,0 +1,330 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Green Campus — Report Issue (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bg-inner': '#12223f',
+        'bg-mid': '#091122',
+        'bg-outer': '#050811',
+        'surface': '#091122',
+        'on-surface': '#f4f7fb',
+        'on-surface-muted': '#93a4bc',
+        'surface-card': '#111a2a',
+        'surface-sidebar': '#0f1624',
+        'surface-active': '#293852',
+        'surface-pill': '#0e1524',
+        'outline': '#334155',
+        'primary': '#2788dc',
+        'on-primary': '#1D1D1D',
+        'primary-hover': '#3396ea',
+        'green-action': '#259e58',
+        'on-green-action': '#242424',
+        'green-action-hover': '#2eb567',
+        'biosphere': '#32c36b',
+        'society': '#e87735',
+        'economy': '#d9a72c',
+        'partnership': '#2c88e0',
+        'status-pending': '#d9a72c',
+        'status-progress': '#2c88e0',
+        'status-resolved': '#32c36b',
+        'priority-low': '#64748b',
+        'priority-medium': '#d9a72c',
+        'priority-high': '#ef6844',
+        'overdue': '#ef6844',
+        'danger': '#ef6844',
+      },
+      borderRadius: {
+        'sm': '7px',
+        'DEFAULT': '9px',
+        'md': '10px',
+        'card': '15px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '14px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.018em', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.06em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '200ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-outer: #050811;
+      --bg-mid: #091122;
+      --bg-inner: #12223f;
+      --sidebar-bg: rgba(15, 22, 36, 0.88);
+      --text-main: #f4f7fb;
+      --text-muted: #93a4bc;
+      --card-bg: rgba(17, 26, 42, 0.92);
+      --card-border: rgba(255, 255, 255, 0.14);
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text-main);
+      background: radial-gradient(circle at 50% 35%, var(--bg-inner) 0%, var(--bg-mid) 48%, var(--bg-outer) 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 15px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    }
+
+    .bottom-bar {
+      height: 60px;
+      background: var(--sidebar-bg);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+  </style>
+</head>
+<body class="min-h-[884px] flex flex-col pb-[76px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <main class="flex-1 p-4 flex flex-col gap-4">
+    <header>
+      <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Report Issue</h1>
+      <p class="font-body text-body-sm text-on-surface-muted mt-0.5" data-design-text-token="body-sm">Log a campus issue or analyze for duplicates first.</p>
+    </header>
+
+    <!-- Form Card -->
+    <section class="glass-card p-4 flex flex-col gap-3.5" aria-label="Report issue form">
+      <!-- Title -->
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center justify-between gap-2">
+          <label for="m-title" class="font-label text-body-sm text-on-surface" data-design-text-token="body-sm">Title</label>
+          <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">44 / 120</span>
+        </div>
+        <input id="m-title" type="text" minlength="5" maxlength="120" value="Leaking water tap near 2nd floor washroom" class="w-full px-3 py-2 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-body-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+        <span class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">5 to 120 characters</span>
+      </div>
+
+      <!-- Description -->
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center justify-between gap-2">
+          <label for="m-desc" class="font-label text-body-sm text-on-surface" data-design-text-token="body-sm">Description</label>
+          <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">124 / 1000</span>
+        </div>
+        <textarea id="m-desc" rows="3" minlength="10" maxlength="1000" class="w-full px-3 py-2 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-body-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">The main basin tap on the 2nd floor has a steady leak even when fully closed, pooling water across the walkway.</textarea>
+        <span class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">10 to 1000 characters</span>
+      </div>
+
+      <!-- Location -->
+      <label class="flex flex-col gap-1">
+        <span class="font-label text-body-sm text-on-surface" data-design-text-token="body-sm">Location</span>
+        <select class="w-full px-3 py-2 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-body-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+          <option>Main Block</option>
+          <option selected>CSE Block</option>
+          <option>Library</option>
+          <option>Labs</option>
+          <option>Canteen</option>
+          <option>Boys Hostel</option>
+          <option>Girls Hostel</option>
+          <option>Sports Ground</option>
+          <option>Parking</option>
+          <option>Garden</option>
+        </select>
+      </label>
+
+      <!-- Location Detail -->
+      <label class="flex flex-col gap-1">
+        <span class="font-label text-body-sm text-on-surface" data-design-text-token="body-sm">Location detail <span class="text-on-surface-muted font-normal">(optional)</span></span>
+        <input type="text" maxlength="120" value="2nd floor washroom" placeholder="e.g. 2nd floor washroom" class="w-full px-3 py-2 rounded bg-surface-pill border border-white/15 text-on-surface placeholder-on-surface-muted font-body text-body-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+      </label>
+
+      <!-- Category -->
+      <label class="flex flex-col gap-1">
+        <span class="font-label text-body-sm text-on-surface" data-design-text-token="body-sm">Category <span class="text-on-surface-muted font-normal">(optional)</span></span>
+        <select class="w-full px-3 py-2 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-body-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+          <option value>Auto-detect or choose category</option>
+          <option selected>Water</option>
+          <option>Electricity</option>
+          <option>Waste</option>
+          <option>Green Space</option>
+          <option>Other</option>
+        </select>
+      </label>
+
+      <!-- Photo Preview + Remove -->
+      <div class="flex flex-col gap-1">
+        <span class="font-label text-body-sm text-on-surface" data-design-text-token="body-sm">Photo <span class="text-on-surface-muted font-normal">(optional · JPEG, PNG or WebP)</span></span>
+        <div class="flex items-center justify-between gap-2.5 p-2.5 rounded-lg bg-surface-pill border border-white/15">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-11 h-11 rounded bg-bg-mid border border-white/15 flex items-center justify-center shrink-0" aria-label="Uploaded photo preview">
+              <svg class="w-6 h-6 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.8S6 10 6 14.5a6 6 0 0 0 12 0C18 10 12 2.8 12 2.8z"></path>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <p class="font-label text-label-sm text-on-surface" data-design-text-token="label-sm">cse-washroom-tap.jpg</p>
+              <p class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">420 KB</p>
+            </div>
+          </div>
+          <button type="button" class="px-2.5 py-1 rounded bg-transparent text-danger border border-danger/60 font-label text-label-sm cursor-pointer shrink-0" data-design-text-token="label-sm">Remove</button>
+        </div>
+      </div>
+
+      <!-- Buttons -->
+      <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
+        <button type="button" class="py-2.5 px-3 rounded bg-surface-pill text-on-surface border border-white/15 font-label text-body-sm cursor-pointer" data-design-text-token="body-sm">Analyze issue</button>
+        <button type="submit" class="py-2.5 px-3 rounded bg-primary text-on-primary border border-white/15 font-label text-body-sm cursor-pointer" data-design-text-token="body-sm">Submit report</button>
+      </div>
+    </section>
+
+    <!-- Analysis Panel (below form on mobile) -->
+    <section class="glass-card p-4 flex flex-col gap-3.5" aria-label="Issue analysis panel">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Issue Analysis</h2>
+        <span class="px-2 py-0.5 rounded-full bg-partnership/20 border border-partnership/45 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">AI</span>
+      </div>
+
+      <div class="p-3 rounded-lg bg-surface-pill border border-white/10 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-full bg-biosphere/15 border border-biosphere/35 text-biosphere font-label text-label-sm" data-design-text-token="label-sm">Water</span>
+          <span class="px-2 py-0.5 rounded-full bg-priority-high/20 border border-priority-high/45 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">High</span>
+          <span class="px-2 py-0.5 rounded-full bg-surface-active border border-white/15 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">SDG 6</span>
+          <span class="px-2 py-0.5 rounded-full bg-surface-active border border-white/15 text-on-surface font-label text-label-sm" data-design-text-token="label-sm">SDG 12</span>
+        </div>
+        <p class="font-body text-body-sm text-on-surface-muted" data-design-text-token="body-sm">Continuous tap leak in a high-traffic block indicates urgent water loss.</p>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="font-label text-body-md text-on-surface" data-design-text-token="body-md">Similar open issues</h3>
+          <span class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">3 found</span>
+        </div>
+
+        <article class="p-3 rounded-lg bg-surface-pill border border-white/10 flex flex-col gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="font-label text-body-sm text-on-surface" data-design-text-token="body-sm">Dripping faucet in 2nd floor restroom</h4>
+              <p class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">CSE Block</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-status-pending/15 border border-status-pending/35 text-status-pending font-label text-label-sm shrink-0" data-design-text-token="label-sm">Pending</span>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-white/10">
+            <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">7 supports</span>
+            <button type="button" class="px-2.5 py-1 rounded bg-surface-active border border-white/15 text-on-surface font-label text-label-sm cursor-pointer" data-design-text-token="label-sm">Me too</button>
+          </div>
+        </article>
+
+        <article class="p-3 rounded-lg bg-surface-pill border border-white/10 flex flex-col gap-2">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h4 class="font-label text-body-sm text-on-surface" data-design-text-token="body-sm">Refill station valve leak near entrance</h4>
+              <p class="font-body text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Library</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-status-progress/20 border border-status-progress/45 text-on-surface font-label text-label-sm shrink-0" data-design-text-token="label-sm">In Progress</span>
+          </div>
+          <div class="flex items-center justify-between pt-1 border-t border-white/10">
+            <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">4 supports</span>
+            <button type="button" class="px-2.5 py-1 rounded bg-surface-active border border-white/15 text-on-surface font-label text-label-sm cursor-pointer" data-design-text-token="label-sm">Me too</button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Signed-in Student 60px Bottom Navigation Bar -->
+  <nav class="bottom-bar fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 items-center px-1" aria-label="Mobile primary navigation">
+    <a href="#globe" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-on-surface-muted hover:text-on-surface">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5"></circle>
+        <path d="M2.5 12h19"></path>
+        <path d="M12 2.5a14.5 14.5 0 0 1 0 19"></path>
+      </svg>
+      <span class="font-label text-label-sm" data-design-text-token="label-sm">Globe</span>
+    </a>
+
+    <a href="#dashboard" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-on-surface-muted hover:text-on-surface">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="9" rx="1.5"></rect>
+        <rect x="14" y="3" width="7" height="5" rx="1.5"></rect>
+        <rect x="14" y="12" width="7" height="9" rx="1.5"></rect>
+        <rect x="3" y="16" width="7" height="5" rx="1.5"></rect>
+      </svg>
+      <span class="font-label text-label-sm" data-design-text-token="label-sm">Dashboard</span>
+    </a>
+
+    <a href="#report" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded bg-surface-active text-on-surface border border-white/15">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5"></circle>
+        <path d="M12 8v8"></path>
+        <path d="M8 12h8"></path>
+      </svg>
+      <span class="font-label text-label-sm" data-design-text-token="label-sm">Report</span>
+    </a>
+
+    <a href="#issues" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-on-surface-muted hover:text-on-surface">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M9 6h11"></path>
+        <path d="M9 12h11"></path>
+        <path d="M9 18h11"></path>
+        <circle cx="4.5" cy="6" r="1"></circle>
+        <circle cx="4.5" cy="12" r="1"></circle>
+        <circle cx="4.5" cy="18" r="1"></circle>
+      </svg>
+      <span class="font-label text-label-sm" data-design-text-token="label-sm">Issues</span>
+    </a>
+
+    <button type="button" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-on-surface-muted hover:text-on-surface cursor-pointer">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="1"></circle>
+        <circle cx="19" cy="12" r="1"></circle>
+        <circle cx="5" cy="12" r="1"></circle>
+      </svg>
+      <span class="font-label text-label-sm" data-design-text-token="label-sm">More</span>
+    </button>
+  </nav>
+
+
+</body></html>

@@ -40,6 +40,19 @@ DEMO_USERS = {
     "admin@greencampus.edu": ("admin", "Admin@123"),
     "student@greencampus.edu": ("student", "Student@123"),
     "faculty@greencampus.edu": ("faculty", "Faculty@123"),
+    "water.staff@greencampus.edu": ("staff", "Staff@123"),
+    "electricity.staff@greencampus.edu": ("staff", "Staff@123"),
+    "waste.staff@greencampus.edu": ("staff", "Staff@123"),
+    "green.staff@greencampus.edu": ("staff", "Staff@123"),
+    "maintenance.staff@greencampus.edu": ("staff", "Staff@123"),
+}
+
+STAFF_DEPARTMENTS = {
+    "water.staff@greencampus.edu": "water",
+    "electricity.staff@greencampus.edu": "electricity",
+    "waste.staff@greencampus.edu": "waste",
+    "green.staff@greencampus.edu": "green_space",
+    "maintenance.staff@greencampus.edu": "other",
 }
 
 
@@ -68,7 +81,7 @@ def test_init_db_is_idempotent_and_seed_does_not_duplicate(tmp_path: Path) -> No
 
         assert seed_service.seed_if_empty(conn) is True
         counts = _counts(conn)
-        assert counts["users"] == 3
+        assert counts["users"] == 8
         assert counts["issues"] == 18
         assert counts["issue_history"] > 18
         assert counts["issue_supports"] > 0
@@ -80,8 +93,43 @@ def test_init_db_is_idempotent_and_seed_does_not_duplicate(tmp_path: Path) -> No
         issues = conn.execute("SELECT * FROM issues").fetchall()
         assert len(issues) == 18
         assert {row["category"] for row in issues} == {category.value for category in Category}
-        assert {row["status"] for row in issues} == {"pending", "in_progress", "resolved"}
+        assert {row["status"] for row in issues} == {
+            "pending",
+            "in_progress",
+            "awaiting_verification",
+            "resolved",
+        }
+        status_counts = {
+            status: sum(1 for row in issues if row["status"] == status)
+            for status in ("pending", "in_progress", "awaiting_verification", "resolved")
+        }
+        assert status_counts == {
+            "pending": 5,
+            "in_progress": 5,
+            "awaiting_verification": 3,
+            "resolved": 5,
+        }
         assert len({row["location_id"] for row in issues}) == 10
+        assert all(
+            row["assigned_to_id"] is not None
+            for row in issues
+            if row["status"] != "pending"
+        )
+        assert all(
+            row["assigned_to_id"] is None
+            for row in issues
+            if row["status"] == "pending"
+        )
+        assert all(
+            row["resolution_note"] and row["submitted_at"] is not None
+            for row in issues
+            if row["status"] in ("awaiting_verification", "resolved")
+        )
+        assert all(
+            row["verified_by_id"] is not None
+            for row in issues
+            if row["status"] == "resolved"
+        )
 
         now = utc_now()
         overdue = [
@@ -105,19 +153,43 @@ def test_init_db_is_idempotent_and_seed_does_not_duplicate(tmp_path: Path) -> No
             "SELECT COUNT(*) AS n FROM issue_history WHERE note = ''"
         ).fetchone()["n"] == 18  # one creation entry per issue
 
-        users = conn.execute("SELECT email, role, password_hash FROM users").fetchall()
+        users = conn.execute(
+            "SELECT email, role, department, password_hash FROM users"
+        ).fetchall()
         assert {row["email"]: row["role"] for row in users} == {
             email: role for email, (role, _) in DEMO_USERS.items()
         }
         for row in users:
             role, password = DEMO_USERS[row["email"]]
             assert row["role"] == role
+            assert row["department"] == STAFF_DEPARTMENTS.get(row["email"], "")
             assert row["password_hash"].startswith("scrypt$")
             assert row["password_hash"] != password
             assert verify_password(password, row["password_hash"]) is True
             assert verify_password(password + "x", row["password_hash"]) is False
     finally:
         conn.close()
+
+
+def test_init_db_rejects_old_schema_with_clear_message(tmp_path: Path) -> None:
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);
+            CREATE TABLE issues (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT);
+            CREATE TABLE issue_history (id INTEGER PRIMARY KEY AUTOINCREMENT, status TEXT);
+            """
+        )
+    finally:
+        conn.close()
+    with pytest.raises(RuntimeError) as excinfo:
+        db.init_db(path)
+    message = str(excinfo.value)
+    assert "older schema" in message
+    assert "users.department" in message
+    assert "issues accountability columns" in message
 
 
 def test_repeated_app_startup_does_not_duplicate_seed(settings: Settings) -> None:
@@ -133,7 +205,7 @@ def test_repeated_app_startup_does_not_duplicate_seed(settings: Settings) -> Non
         counts = _counts(conn)
     finally:
         conn.close()
-    assert counts["users"] == 3
+    assert counts["users"] == 8
     assert counts["issues"] == 18
 
 
@@ -153,13 +225,18 @@ def test_reset_restores_initial_seed(settings: Settings) -> None:
         seed_service.reset(conn)
 
         counts = _counts(conn)
-        assert counts["users"] == 3
+        assert counts["users"] == 8
         assert counts["issues"] == 18
         users = conn.execute("SELECT id, email FROM users ORDER BY id").fetchall()
         assert [row["email"] for row in users] == [
             "admin@greencampus.edu",
             "student@greencampus.edu",
             "faculty@greencampus.edu",
+            "water.staff@greencampus.edu",
+            "electricity.staff@greencampus.edu",
+            "waste.staff@greencampus.edu",
+            "green.staff@greencampus.edu",
+            "maintenance.staff@greencampus.edu",
         ]
         first_issue = conn.execute("SELECT id FROM issues ORDER BY id LIMIT 1").fetchone()
         assert first_issue["id"] == 1
@@ -190,6 +267,7 @@ def test_meta_has_exact_enum_location_and_sdg_shapes(client: TestClient) -> None
         "statuses": [
             {"id": "pending", "label": "Pending"},
             {"id": "in_progress", "label": "In Progress"},
+            {"id": "awaiting_verification", "label": "Awaiting Verification"},
             {"id": "resolved", "label": "Resolved"},
         ],
         "priorities": [
@@ -356,8 +434,10 @@ def test_schema_overrides() -> None:
     assert created.category is None
     assert created.location_detail == ""
 
-    # List query: sort default/literal and documented q scope.
+    # List query: sort default/literal, assigned_to_me default and q scope.
     assert IssueListQuery().sort == "newest"
+    assert IssueListQuery().assigned_to_me is False
+    assert IssueListQuery(assigned_to_me=True).assigned_to_me is True
     assert IssueListQuery(sort="priority").sort == "priority"
     with pytest.raises(ValidationError):
         IssueListQuery(sort="oldest")

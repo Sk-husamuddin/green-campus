@@ -1,0 +1,733 @@
+/* ==================================================================
+   Green Campus — Offline Report Print Stylesheet
+   - #print-report-root stays hidden on screen.
+   - In @media print the app shell is hidden and the report root is
+     rendered as light-paper A4 typography with pagination-safe blocks.
+   ================================================================== */
+
+#print-report-root {
+  display: none !important;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  /* CRITICAL: the app shell locks html/body to 100% + overflow hidden.
+     Release both in print so multi-page PDFs never clip. */
+  html,
+  body {
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body.is-printing-report > *:not(#print-report-root) {
+    display: none !important;
+  }
+
+  body.is-printing-report #print-report-root {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif !important;
+    font-size: 9.8pt !important;
+    line-height: 1.42 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #print-report-root * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #print-report-root .gc-print-doc {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* ------------------------------------------------------- header */
+  #print-report-root .gc-print-header {
+    margin: 0 0 14pt;
+    padding: 0 0 10pt;
+    border-bottom: 2.2pt solid #14532d;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-kicker {
+    margin: 0 0 4pt;
+    font-size: 7.8pt;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #166534;
+  }
+
+  #print-report-root .gc-print-title {
+    margin: 0 0 8pt;
+    font-size: 17pt;
+    font-weight: 800;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4pt 18pt;
+    margin: 0;
+  }
+
+  #print-report-root .gc-print-meta > div {
+    display: flex;
+    align-items: baseline;
+    gap: 4pt;
+    min-width: 0;
+  }
+
+  #print-report-root .gc-print-meta dt {
+    margin: 0;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  #print-report-root .gc-print-meta dd {
+    margin: 0;
+    font-size: 8.8pt;
+    font-weight: 600;
+    color: #1e293b;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-muted {
+    font-weight: 500;
+    color: #64748b;
+  }
+
+  /* ------------------------------------------------------ sections */
+  #print-report-root .gc-print-section {
+    margin: 0 0 12pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-h2 {
+    margin: 0 0 6pt;
+    padding: 0 0 3pt;
+    border-bottom: 0.9pt solid #cbd5e1;
+    font-size: 11pt;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.005em;
+    color: #0f172a;
+  }
+
+  #print-report-root .gc-print-note {
+    margin: 0 0 6pt;
+    font-size: 8.2pt;
+    line-height: 1.4;
+    color: #475569;
+  }
+
+  #print-report-root .gc-print-body {
+    margin: 0;
+    font-size: 9.2pt;
+    line-height: 1.5;
+    color: #1e293b;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  #print-report-root .gc-print-empty {
+    margin: 0;
+    font-size: 8.8pt;
+    color: #64748b;
+  }
+
+  #print-report-root .gc-print-subhead {
+    margin: 0 0 3pt;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #475569;
+  }
+
+  /* ---------------------------------------------------------- KPIs */
+  #print-report-root .gc-print-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6pt;
+    margin: 0;
+  }
+
+  #print-report-root .gc-print-kpi {
+    min-width: 0;
+    margin: 0;
+    padding: 7pt 8pt;
+    border: 0.75pt solid #cbd5e1;
+    border-radius: 4pt;
+    background: #f8fafc !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-kpi__label {
+    margin: 0 0 2pt;
+    font-size: 7.2pt;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #475569;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-kpi__value {
+    margin: 0;
+    font-size: 13pt;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  /* ------------------------------------------------ estimated impact */
+  #print-report-root .gc-print-impact {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6pt;
+    margin: 0 0 6pt;
+  }
+
+  #print-report-root .gc-print-impact__card {
+    min-width: 0;
+    margin: 0;
+    padding: 8pt 9pt;
+    border: 0.75pt solid #bbf7d0;
+    border-radius: 4pt;
+    background: #f0fdf4 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-impact__value {
+    margin: 0;
+    font-size: 12.5pt;
+    font-weight: 800;
+    line-height: 1.2;
+    color: #14532d;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #print-report-root .gc-print-impact__value span {
+    font-size: 8pt;
+    font-weight: 600;
+    color: #166534;
+  }
+
+  #print-report-root .gc-print-impact__label {
+    margin: 2pt 0 0;
+    font-size: 8pt;
+    line-height: 1.3;
+    color: #475569;
+  }
+
+  #print-report-root .gc-print-assumptions {
+    margin: 6pt 0 0;
+    padding: 6pt 8pt;
+    border: 0.75pt solid #cbd5e1;
+    border-radius: 4pt;
+    background: #f8fafc !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-assumptions ul {
+    margin: 0;
+    padding: 0 0 0 12pt;
+    list-style: disc;
+    font-size: 7.9pt;
+    line-height: 1.4;
+    color: #334155;
+  }
+
+  #print-report-root .gc-print-assumptions li {
+    margin: 0 0 2pt;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-assumptions li:last-child {
+    margin-bottom: 0;
+  }
+
+  /* -------------------------------------------------------- tables */
+  #print-report-root .gc-print-table {
+    width: 100%;
+    margin: 0;
+    border-collapse: collapse;
+    border-spacing: 0;
+    font-size: 8.2pt;
+    line-height: 1.35;
+    table-layout: auto;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-table thead {
+    display: table-header-group;
+  }
+
+  #print-report-root .gc-print-table tfoot {
+    display: table-row-group;
+  }
+
+  #print-report-root .gc-print-table th {
+    padding: 4pt 5pt;
+    border: 0.75pt solid #94a3b8;
+    background: #e2e8f0 !important;
+    color: #1e293b;
+    font-size: 7.2pt;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+    vertical-align: bottom;
+  }
+
+  #print-report-root .gc-print-table td {
+    padding: 4pt 5pt;
+    border: 0.75pt solid #cbd5e1;
+    color: #0f172a;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-table tbody tr:nth-child(even) td {
+    background: #f8fafc !important;
+  }
+
+  #print-report-root .gc-print-table tfoot td {
+    background: #f1f5f9 !important;
+    font-weight: 700;
+  }
+
+  #print-report-root .gc-print-table tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-table .num {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  #print-report-root .gc-print-table td.gc-print-empty {
+    text-align: left;
+  }
+
+  #print-report-root .gc-print-table--log {
+    font-size: 7.5pt;
+    table-layout: fixed;
+  }
+
+  #print-report-root .gc-print-table--log th,
+  #print-report-root .gc-print-table--log td {
+    padding: 3pt 4pt;
+  }
+
+  #print-report-root .gc-print-table--log th:nth-child(1),
+  #print-report-root .gc-print-table--log td:nth-child(1) {
+    width: 6%;
+  }
+
+  #print-report-root .gc-print-table--log th:nth-child(2),
+  #print-report-root .gc-print-table--log td:nth-child(2) {
+    width: 19%;
+  }
+
+  #print-report-root .gc-print-table--log th:nth-child(3),
+  #print-report-root .gc-print-table--log td:nth-child(3) {
+    width: 12%;
+  }
+
+  #print-report-root .gc-print-table--log th:nth-child(4),
+  #print-report-root .gc-print-table--log td:nth-child(4) {
+    width: 13%;
+  }
+
+  #print-report-root .gc-print-table--log th:nth-child(5),
+  #print-report-root .gc-print-table--log td:nth-child(5) {
+    width: 14%;
+  }
+
+  #print-report-root .gc-print-table--log th:nth-child(6),
+  #print-report-root .gc-print-table--log td:nth-child(6) {
+    width: 21%;
+  }
+
+  #print-report-root .gc-print-table--log th:nth-child(7),
+  #print-report-root .gc-print-table--log td:nth-child(7) {
+    width: 15%;
+  }
+
+  #print-report-root .gc-print-row--hotspot td {
+    background: #fff1f2 !important;
+  }
+
+  #print-report-root .gc-print-nowrap {
+    white-space: nowrap;
+  }
+
+  /* --------------------------------------------------- pills / flags */
+  #print-report-root .gc-print-pill {
+    display: inline-block;
+    padding: 1.5pt 5pt;
+    border: 0.75pt solid #94a3b8;
+    border-radius: 999pt;
+    background: #f1f5f9 !important;
+    color: #334155 !important;
+    font-size: 7pt;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #print-report-root .gc-print-pill--status-pending,
+  #print-report-root .gc-print-pill--priority-medium {
+    border-color: #d97706 !important;
+    background: #fef3c7 !important;
+    color: #92400e !important;
+  }
+
+  #print-report-root .gc-print-pill--status-in_progress {
+    border-color: #2563eb !important;
+    background: #dbeafe !important;
+    color: #1e40af !important;
+  }
+
+  #print-report-root .gc-print-pill--status-awaiting_verification {
+    border-color: #7c3aed !important;
+    background: #ede9fe !important;
+    color: #5b21b6 !important;
+  }
+
+  #print-report-root .gc-print-pill--status-resolved {
+    border-color: #16a34a !important;
+    background: #dcfce7 !important;
+    color: #166534 !important;
+  }
+
+  #print-report-root .gc-print-pill--priority-high,
+  #print-report-root .gc-print-pill--overdue,
+  #print-report-root .gc-print-pill--hotspot {
+    border-color: #dc2626 !important;
+    background: #fee2e2 !important;
+    color: #991b1b !important;
+  }
+
+  #print-report-root .gc-print-pill--priority-low {
+    border-color: #94a3b8 !important;
+    background: #e2e8f0 !important;
+    color: #334155 !important;
+  }
+
+  #print-report-root .gc-print-pill--clear {
+    border-color: #86efac !important;
+    background: #dcfce7 !important;
+    color: #166534 !important;
+  }
+
+  /* ------------------------------------------------------ insights */
+  #print-report-root .gc-print-insights {
+    margin: 0;
+    padding: 0 0 0 14pt;
+    list-style: disc;
+    font-size: 9pt;
+    line-height: 1.45;
+    color: #1e293b;
+  }
+
+  #print-report-root .gc-print-insights li {
+    margin: 0 0 3pt;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-insights li:last-child {
+    margin-bottom: 0;
+  }
+
+  /* ------------------------------------------------------ sign-off */
+  #print-report-root .gc-print-signoff {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14pt;
+    margin: 18pt 0 0;
+    padding: 10pt 0 0;
+    border-top: 0.9pt solid #cbd5e1;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-signoff__item {
+    min-width: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-signoff__label {
+    margin: 0 0 20pt;
+    font-size: 7.6pt;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #334155;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-signoff__line {
+    height: 0;
+    margin: 0 0 3pt;
+    border-bottom: 0.9pt solid #475569;
+  }
+
+  #print-report-root .gc-print-signoff__hint {
+    margin: 0;
+    font-size: 7.6pt;
+    line-height: 1.3;
+    color: #64748b;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------------------------------------------- single-issue receipt */
+  #print-report-root .gc-print-receipt-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10pt;
+    margin: 0 0 8pt;
+  }
+
+  #print-report-root .gc-print-receipt-top__text {
+    min-width: 0;
+  }
+
+  #print-report-root .gc-print-label {
+    margin: 0;
+    font-size: 7.4pt;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  #print-report-root .gc-print-receipt-title {
+    margin: 2pt 0 0;
+    font-size: 13.5pt;
+    font-weight: 800;
+    line-height: 1.25;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-pills {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4pt;
+    flex-shrink: 0;
+    max-width: 45%;
+  }
+
+  #print-report-root .gc-print-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6pt 14pt;
+    margin: 0;
+  }
+
+  #print-report-root .gc-print-facts > div {
+    min-width: 0;
+    margin: 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-facts dt {
+    margin: 0 0 1pt;
+    font-size: 7.2pt;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+
+  #print-report-root .gc-print-facts dd {
+    margin: 0;
+    font-size: 9pt;
+    line-height: 1.4;
+    color: #0f172a;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  #print-report-root .gc-print-fact--wide {
+    grid-column: 1 / -1;
+  }
+
+  /* -------------------------------------------------------- photos */
+  #print-report-root .gc-print-photos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8pt;
+    width: 100%;
+  }
+
+  #print-report-root .gc-print-photos--single {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 120mm;
+  }
+
+  #print-report-root .gc-print-photo {
+    margin: 0;
+    padding: 4pt;
+    border: 0.75pt solid #cbd5e1;
+    border-radius: 4pt;
+    background: #f8fafc !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-photo img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 68mm;
+    object-fit: contain;
+    background: #ffffff !important;
+  }
+
+  #print-report-root .gc-print-photo figcaption {
+    margin: 3pt 0 0;
+    font-size: 7.8pt;
+    font-weight: 600;
+    line-height: 1.3;
+    color: #475569;
+    text-align: center;
+  }
+
+  /* ------------------------------------------------------- timeline */
+  #print-report-root .gc-print-timeline {
+    margin: 0;
+    padding: 0 0 0 12pt;
+    border-left: 1.1pt solid #cbd5e1;
+    list-style: none;
+  }
+
+  #print-report-root .gc-print-timeline__item {
+    position: relative;
+    margin: 0 0 8pt;
+    padding: 0 0 0 6pt;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #print-report-root .gc-print-timeline__item:last-child {
+    margin-bottom: 0;
+  }
+
+  #print-report-root .gc-print-timeline__dot {
+    position: absolute;
+    left: -15.2pt;
+    top: 2.6pt;
+    width: 6pt;
+    height: 6pt;
+    border: 0.9pt solid #ffffff;
+    border-radius: 50%;
+    background: #166534 !important;
+    box-shadow: 0 0 0 0.7pt #94a3b8;
+  }
+
+  #print-report-root .gc-print-timeline__body {
+    min-width: 0;
+  }
+
+  #print-report-root .gc-print-timeline__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5pt;
+    margin: 0 0 2pt;
+  }
+
+  #print-report-root .gc-print-timeline__time {
+    font-size: 7.8pt;
+    color: #64748b;
+  }
+
+  #print-report-root .gc-print-timeline__note {
+    margin: 0 0 1pt;
+    font-size: 8.8pt;
+    line-height: 1.42;
+    color: #1e293b;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+
+  #print-report-root .gc-print-timeline__by {
+    margin: 0;
+    font-size: 7.8pt;
+    color: #64748b;
+    overflow-wrap: anywhere;
+  }
+
+  #print-report-root .gc-print-receipt-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4pt 12pt;
+    margin: 16pt 0 0;
+    padding: 7pt 0 0;
+    border-top: 0.9pt solid #cbd5e1;
+    font-size: 7.6pt;
+    color: #64748b;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

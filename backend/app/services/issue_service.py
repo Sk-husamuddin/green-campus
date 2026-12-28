@@ -1,8 +1,9 @@
-"""Issue CRUD, filtering/sorting, history, and support logic.
+"""Issue CRUD, filtering/sorting, history, workflow, and support logic.
 
 All timestamps are stored in canonical UTC ISO-8601 (``...Z``) so SQL string
 comparisons match chronological order. List queries never select the raw
-``photo`` column; they derive ``has_photo`` in SQL.
+``photo`` or ``resolution_photo`` columns; they derive ``has_photo`` and
+``has_resolution_photo`` in SQL.
 """
 from __future__ import annotations
 
@@ -15,6 +16,7 @@ from app.constants import LOCATION_BY_ID, OVERDUE_HOURS
 from app.errors import AppError
 from app.schemas import (
     SDGS_BY_CATEGORY,
+    AssignedStaff,
     Category,
     HistoryEntry,
     Issue,
@@ -25,12 +27,21 @@ from app.schemas import (
     IssueUpdateRequest,
     Priority,
     Reporter,
+    ResolutionSubmitRequest,
     Role,
+    StaffListResponse,
     Status,
     SupportResponse,
+    User,
+    VerifiedBy,
+    VerifyRequest,
 )
 from app.services import triage_service
 from app.timeutils import parse_iso, to_iso, utc_now
+
+DIRECT_RESOLVE_ERROR = (
+    "Issue must be assigned to staff and submitted for verification before resolving"
+)
 
 
 def _reference_now(now: datetime | None) -> datetime:
@@ -43,6 +54,19 @@ def _reference_now(now: datetime | None) -> datetime:
 
 def _issue_kwargs(row: sqlite3.Row, now: datetime) -> dict[str, Any]:
     category = Category(row["category"])
+    assigned_to = None
+    if row["assigned_to_id"] is not None:
+        assigned_to = AssignedStaff(
+            id=int(row["assigned_to_id"]),
+            name=row["assignee_name"],
+            department=row["assignee_department"] or "",
+        )
+    verified_by = None
+    if row["verified_by_id"] is not None:
+        verified_by = VerifiedBy(
+            id=int(row["verified_by_id"]),
+            name=row["verifier_name"],
+        )
     return {
         "id": int(row["id"]),
         "title": row["title"],
@@ -62,6 +86,13 @@ def _issue_kwargs(row: sqlite3.Row, now: datetime) -> dict[str, Any]:
         "support_count": int(row["support_count"]),
         "supported_by_me": bool(row["supported_by_me"]),
         "has_photo": bool(row["has_photo"]),
+        "assigned_to": assigned_to,
+        "resolution_note": row["resolution_note"] or "",
+        "has_resolution_photo": bool(row["has_resolution_photo"]),
+        "submitted_at": (
+            parse_iso(row["submitted_at"]) if row["submitted_at"] else None
+        ),
+        "verified_by": verified_by,
         "overdue": triage_service.is_overdue(
             row["status"], row["priority"], row["created_at"], now
         ),
@@ -77,6 +108,37 @@ def _escape_like(value: str) -> str:
     return (
         value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     )
+
+
+# Shared non-blob columns for list and detail queries.
+_ISSUE_SELECT_COLUMNS = """
+    i.id, i.title, i.description, i.category, i.priority, i.status,
+    i.location_id, i.location_detail, i.reporter_id,
+    u.name AS reporter_name, u.role AS reporter_role,
+    i.assigned_to_id, au.name AS assignee_name,
+    au.department AS assignee_department,
+    i.resolution_note,
+    CASE WHEN i.resolution_photo IS NOT NULL THEN 1 ELSE 0 END AS has_resolution_photo,
+    i.submitted_at, i.verified_by_id, vu.name AS verifier_name,
+    COALESCE(sc.support_count, 0) AS support_count,
+    CASE WHEN EXISTS (
+        SELECT 1 FROM issue_supports sm
+        WHERE sm.issue_id = i.id AND sm.user_id = ?
+    ) THEN 1 ELSE 0 END AS supported_by_me,
+    CASE WHEN i.photo IS NOT NULL THEN 1 ELSE 0 END AS has_photo,
+    i.created_at, i.updated_at, i.resolved_at
+"""
+_ISSUE_JOINS = """
+    FROM issues i
+    JOIN users u ON u.id = i.reporter_id
+    LEFT JOIN users au ON au.id = i.assigned_to_id
+    LEFT JOIN users vu ON vu.id = i.verified_by_id
+    LEFT JOIN (
+        SELECT issue_id, COUNT(*) AS support_count
+        FROM issue_supports
+        GROUP BY issue_id
+    ) sc ON sc.issue_id = i.id
+"""
 
 
 # ------------------------------------------------------------------- create
@@ -169,6 +231,9 @@ def list_issues(
     if query.mine:
         where.append("i.reporter_id = ?")
         params.append(user_id)
+    if query.assigned_to_me:
+        where.append("i.assigned_to_id = ?")
+        params.append(user_id)
 
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
 
@@ -178,25 +243,12 @@ def list_issues(
         ).fetchone()["n"]
     )
 
-    base_select = """
-        SELECT i.id, i.title, i.description, i.category, i.priority, i.status,
-               i.location_id, i.location_detail, i.reporter_id,
-               u.name AS reporter_name, u.role AS reporter_role,
-               COALESCE(sc.support_count, 0) AS support_count,
-               CASE WHEN EXISTS (
-                   SELECT 1 FROM issue_supports sm
-                   WHERE sm.issue_id = i.id AND sm.user_id = ?
-               ) THEN 1 ELSE 0 END AS supported_by_me,
-               CASE WHEN i.photo IS NOT NULL THEN 1 ELSE 0 END AS has_photo,
-               i.created_at, i.updated_at, i.resolved_at
-        FROM issues i
-        JOIN users u ON u.id = i.reporter_id
-        LEFT JOIN (
-            SELECT issue_id, COUNT(*) AS support_count
-            FROM issue_supports
-            GROUP BY issue_id
-        ) sc ON sc.issue_id = i.id
-    """ + where_sql
+    base_select = (
+        "SELECT "
+        + _ISSUE_SELECT_COLUMNS
+        + _ISSUE_JOINS
+        + where_sql
+    )
 
     order_params: list[Any] = []
     if query.sort == "priority":
@@ -207,6 +259,8 @@ def list_issues(
             reference - timedelta(hours=OVERDUE_HOURS["medium"])
         )
         cut_low = to_iso(reference - timedelta(hours=OVERDUE_HOURS["low"]))
+        # Overdue items sort first across every unresolved status
+        # (pending, in_progress and awaiting_verification).
         overdue_expr = (
             "CASE "
             "WHEN i.status = 'resolved' THEN 0 "
@@ -251,26 +305,11 @@ def get_issue(
 ) -> IssueDetail:
     reference = _reference_now(now)
     row = conn.execute(
-        """
-        SELECT i.id, i.title, i.description, i.category, i.priority, i.status,
-               i.location_id, i.location_detail, i.reporter_id,
-               u.name AS reporter_name, u.role AS reporter_role,
-               COALESCE(sc.support_count, 0) AS support_count,
-               CASE WHEN EXISTS (
-                   SELECT 1 FROM issue_supports sm
-                   WHERE sm.issue_id = i.id AND sm.user_id = ?
-               ) THEN 1 ELSE 0 END AS supported_by_me,
-               CASE WHEN i.photo IS NOT NULL THEN 1 ELSE 0 END AS has_photo,
-               i.photo, i.created_at, i.updated_at, i.resolved_at
-        FROM issues i
-        JOIN users u ON u.id = i.reporter_id
-        LEFT JOIN (
-            SELECT issue_id, COUNT(*) AS support_count
-            FROM issue_supports
-            GROUP BY issue_id
-        ) sc ON sc.issue_id = i.id
-        WHERE i.id = ?
-        """,
+        "SELECT "
+        + _ISSUE_SELECT_COLUMNS
+        + ", i.photo, i.resolution_photo"
+        + _ISSUE_JOINS
+        + " WHERE i.id = ?",
         (user_id, issue_id),
     ).fetchone()
     if row is None:
@@ -298,6 +337,7 @@ def get_issue(
     return IssueDetail(
         **_issue_kwargs(row, reference),
         photo=row["photo"],
+        resolution_photo=row["resolution_photo"],
         history=history,
     )
 
@@ -317,7 +357,8 @@ def update_issue(
     with db.tx(conn):
         row = conn.execute(
             """
-            SELECT id, status, category, priority, updated_at, resolved_at
+            SELECT id, status, category, priority, assigned_to_id, verified_by_id,
+                   updated_at, resolved_at
             FROM issues WHERE id = ?
             """,
             (issue_id,),
@@ -328,12 +369,43 @@ def update_issue(
         old_status = row["status"]
         old_category = row["category"]
         old_priority = row["priority"]
+        old_assigned = row["assigned_to_id"]
+        old_verified = row["verified_by_id"]
         old_updated_at = row["updated_at"]
         old_resolved_at = row["resolved_at"]
 
-        new_status = (
-            payload.status.value if "status" in fields and payload.status else old_status
-        )
+        requested_status = payload.status if "status" in fields else None
+        if (
+            requested_status is Status.resolved
+            and old_status != "awaiting_verification"
+        ):
+            raise AppError(409, "conflict", DIRECT_RESOLVE_ERROR)
+
+        old_assigned_id = int(old_assigned) if old_assigned is not None else None
+        new_assigned = old_assigned_id
+        assignee_name: str | None = None
+        assignment_changed = False
+        if "assigned_to_id" in fields and payload.assigned_to_id is not None:
+            target = conn.execute(
+                "SELECT id, name, role FROM users WHERE id = ?",
+                (payload.assigned_to_id,),
+            ).fetchone()
+            if target is None:
+                raise AppError(404, "not_found", "Staff member not found")
+            if target["role"] != Role.staff.value:
+                raise AppError(
+                    422, "validation_error", "assigned_to_id must reference a staff user"
+                )
+            new_assigned = int(target["id"])
+            assignee_name = target["name"]
+            assignment_changed = new_assigned != old_assigned_id
+
+        if requested_status is not None:
+            new_status = requested_status.value
+        elif assignment_changed and old_status == "pending":
+            new_status = "in_progress"
+        else:
+            new_status = old_status
         new_category = (
             payload.category.value
             if "category" in fields and payload.category
@@ -348,16 +420,27 @@ def update_issue(
         status_changed = new_status != old_status
         category_changed = new_category != old_category
         priority_changed = new_priority != old_priority
-        value_changed = status_changed or category_changed or priority_changed
+        value_changed = (
+            status_changed
+            or category_changed
+            or priority_changed
+            or assignment_changed
+        )
 
-        if new_status != "resolved":
-            resolved_at = None
-        elif old_status == "resolved":
-            resolved_at = (
-                old_resolved_at if old_resolved_at is not None else now_iso
-            )
+        if new_status == "resolved":
+            if old_status == "resolved":
+                resolved_at = (
+                    old_resolved_at if old_resolved_at is not None else now_iso
+                )
+                verified_by_id = (
+                    old_verified if old_verified is not None else actor_id
+                )
+            else:
+                resolved_at = now_iso
+                verified_by_id = actor_id
         else:
-            resolved_at = now_iso
+            resolved_at = None
+            verified_by_id = None
 
         updated_at = now_iso if value_changed else old_updated_at
         note = payload.note.strip() if payload.note is not None else ""
@@ -366,28 +449,172 @@ def update_issue(
         conn.execute(
             """
             UPDATE issues
-            SET status = ?, category = ?, priority = ?,
-                resolved_at = ?, updated_at = ?
+            SET status = ?, category = ?, priority = ?, assigned_to_id = ?,
+                resolved_at = ?, verified_by_id = ?, updated_at = ?
             WHERE id = ?
             """,
             (
                 new_status,
                 new_category,
                 new_priority,
+                new_assigned,
                 resolved_at,
+                verified_by_id,
                 updated_at,
                 issue_id,
             ),
         )
-        if status_changed or has_note:
+
+        history_events: list[tuple[str, str]] = []
+        if assignment_changed:
+            if old_assigned_id is None:
+                assignment_note = f"Assigned to {assignee_name}"
+            else:
+                assignment_note = f"Reassigned to {assignee_name}"
+            history_events.append((new_status, assignment_note))
+            if has_note:
+                history_events.append((new_status, note))
+        elif status_changed:
+            history_events.append((new_status, note if has_note else ""))
+        elif has_note:
+            history_events.append((new_status, note))
+
+        for entry_status, entry_note in history_events:
             conn.execute(
                 "INSERT INTO issue_history"
                 " (issue_id, status, note, by_user_id, created_at)"
                 " VALUES (?, ?, ?, ?, ?)",
-                (issue_id, new_status, note, actor_id, now_iso),
+                (issue_id, entry_status, entry_note, actor_id, now_iso),
             )
 
     return get_issue(conn, issue_id, actor_id, now=reference)
+
+
+# --------------------------------------------------------- resolution flow
+def submit_resolution(
+    conn: sqlite3.Connection,
+    issue_id: int,
+    staff_id: int,
+    payload: ResolutionSubmitRequest,
+    now: datetime | None = None,
+) -> IssueDetail:
+    """Assigned staff submits a resolution for admin verification."""
+    reference = _reference_now(now)
+    now_iso = to_iso(reference)
+    note = payload.note.strip()
+
+    with db.tx(conn):
+        row = conn.execute(
+            "SELECT id, status, assigned_to_id FROM issues WHERE id = ?",
+            (issue_id,),
+        ).fetchone()
+        if row is None:
+            raise AppError(404, "not_found", "Issue not found")
+        if row["assigned_to_id"] is None or int(row["assigned_to_id"]) != staff_id:
+            raise AppError(
+                403,
+                "forbidden",
+                "Only the assigned staff member can submit a resolution",
+            )
+        if row["status"] != "in_progress":
+            raise AppError(
+                409, "conflict", "Issue must be in progress to submit a resolution"
+            )
+
+        conn.execute(
+            """
+            UPDATE issues
+            SET status = 'awaiting_verification', resolution_note = ?,
+                resolution_photo = ?, submitted_at = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (note, payload.photo, now_iso, now_iso, issue_id),
+        )
+        conn.execute(
+            "INSERT INTO issue_history (issue_id, status, note, by_user_id, created_at)"
+            " VALUES (?, 'awaiting_verification', ?, ?, ?)",
+            (issue_id, note, staff_id, now_iso),
+        )
+
+    return get_issue(conn, issue_id, staff_id, now=reference)
+
+
+def verify_issue(
+    conn: sqlite3.Connection,
+    issue_id: int,
+    admin_id: int,
+    payload: VerifyRequest,
+    now: datetime | None = None,
+) -> IssueDetail:
+    """Admin approves (resolves) or sends back an awaiting-verification issue."""
+    reference = _reference_now(now)
+    now_iso = to_iso(reference)
+    note = (payload.note or "").strip()
+
+    with db.tx(conn):
+        row = conn.execute(
+            "SELECT id, status FROM issues WHERE id = ?",
+            (issue_id,),
+        ).fetchone()
+        if row is None:
+            raise AppError(404, "not_found", "Issue not found")
+        if row["status"] != "awaiting_verification":
+            raise AppError(409, "conflict", "Issue is not awaiting verification")
+
+        if payload.approved:
+            conn.execute(
+                """
+                UPDATE issues
+                SET status = 'resolved', resolved_at = ?, verified_by_id = ?,
+                    updated_at = ?
+                WHERE id = ?
+                """,
+                (now_iso, admin_id, now_iso, issue_id),
+            )
+            conn.execute(
+                "INSERT INTO issue_history"
+                " (issue_id, status, note, by_user_id, created_at)"
+                " VALUES (?, 'resolved', ?, ?, ?)",
+                (issue_id, note, admin_id, now_iso),
+            )
+        else:
+            rework_note = note or "Sent back for rework"
+            conn.execute(
+                """
+                UPDATE issues
+                SET status = 'in_progress', submitted_at = NULL, updated_at = ?
+                WHERE id = ?
+                """,
+                (now_iso, issue_id),
+            )
+            conn.execute(
+                "INSERT INTO issue_history"
+                " (issue_id, status, note, by_user_id, created_at)"
+                " VALUES (?, 'in_progress', ?, ?, ?)",
+                (issue_id, rework_note, admin_id, now_iso),
+            )
+
+    return get_issue(conn, issue_id, admin_id, now=reference)
+
+
+# -------------------------------------------------------------------- staff
+def list_staff(conn: sqlite3.Connection) -> StaffListResponse:
+    rows = conn.execute(
+        "SELECT id, name, email, role, department FROM users"
+        " WHERE role = 'staff' ORDER BY id ASC"
+    ).fetchall()
+    return StaffListResponse(
+        items=[
+            User(
+                id=int(row["id"]),
+                name=row["name"],
+                email=row["email"],
+                role=Role(row["role"]),
+                department=row["department"] or "",
+            )
+            for row in rows
+        ]
+    )
 
 
 # ------------------------------------------------------------------ support

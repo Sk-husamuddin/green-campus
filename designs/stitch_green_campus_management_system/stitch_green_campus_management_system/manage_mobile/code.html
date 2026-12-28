@@ -1,0 +1,212 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Green Campus — Issue Management (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'bg-inner': '#12223f',
+        'bg-mid': '#091122',
+        'bg-outer': '#050811',
+        'surface': '#091122',
+        'on-surface': '#f4f7fb',
+        'on-surface-muted': '#93a4bc',
+        'surface-card': '#111a2a',
+        'surface-sidebar': '#0f1624',
+        'surface-active': '#293852',
+        'surface-pill': '#0e1524',
+        'outline': '#334155',
+        'primary': '#2788dc',
+        'on-primary': '#1D1D1D',
+        'primary-hover': '#3396ea',
+        'green-action': '#259e58',
+        'on-green-action': '#242424',
+        'green-action-hover': '#2eb567',
+        'biosphere': '#32c36b',
+        'society': '#e87735',
+        'economy': '#d9a72c',
+        'partnership': '#2c88e0',
+        'status-pending': '#d9a72c',
+        'status-progress': '#2c88e0',
+        'status-resolved': '#32c36b',
+        'priority-low': '#64748b',
+        'priority-medium': '#d9a72c',
+        'priority-high': '#ef6844',
+        'overdue': '#ef6844',
+        'danger': '#ef6844',
+      },
+      borderRadius: {
+        'sm': '7px',
+        'DEFAULT': '9px',
+        'md': '10px',
+        'card': '15px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '14px',
+      },
+      fontFamily: {
+        'display': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['30px', { lineHeight: '36px', letterSpacing: '-0.018em', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '700' }],
+        'title-md': ['17px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '700' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0em', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0.01em', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.06em', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '200ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.22, 1, 0.36, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-outer: #050811;
+      --bg-mid: #091122;
+      --bg-inner: #12223f;
+      --sidebar-bg: rgba(15, 22, 36, 0.88);
+      --text-main: #f4f7fb;
+      --text-muted: #93a4bc;
+      --card-bg: rgba(17, 26, 42, 0.92);
+      --card-border: rgba(255, 255, 255, 0.14);
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      color: var(--text-main);
+      background: radial-gradient(circle at 50% 35%, var(--bg-inner) 0%, var(--bg-mid) 48%, var(--bg-outer) 100%);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 15px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.5);
+    }
+
+    .bottom-bar {
+      height: 60px;
+      background: var(--sidebar-bg);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+  </style>
+</head>
+<body class="min-h-[884px] flex flex-col pb-[76px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <main class="flex-1 p-4 flex flex-col gap-3.5">
+    <header class="flex items-start justify-between gap-2">
+      <div>
+        <h1 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Issue Management</h1>
+        <p class="font-body text-label-sm text-on-surface-muted mt-0.5" data-design-text-token="label-sm">Maya Lin · Admin</p>
+      </div>
+      <button type="button" class="px-2.5 py-1.5 rounded bg-transparent text-danger border border-danger/60 font-label text-label-sm cursor-pointer shrink-0" data-design-text-token="label-sm">Reset demo data</button>
+    </header>
+
+    <!-- Filters -->
+    <section class="glass-card p-3 flex flex-col gap-2" aria-label="Filter issues">
+      <input type="search" placeholder="Search issue or reporter..." aria-label="Search" class="w-full px-3 py-2 rounded bg-surface-pill border border-white/15 text-on-surface placeholder-on-surface-muted font-body text-body-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+      <div class="grid grid-cols-3 gap-1.5">
+        <select aria-label="Category" class="w-full px-2 py-1.5 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-label-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+          <option value>Category</option><option>Water</option><option>Electricity</option><option>Waste</option><option>Green Space</option><option>Other</option>
+        </select>
+        <select aria-label="Location" class="w-full px-2 py-1.5 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-label-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+          <option value>Location</option><option>Main Block</option><option>CSE Block</option><option>Library</option><option>Labs</option><option>Canteen</option><option>Boys Hostel</option><option>Girls Hostel</option><option>Sports Ground</option><option>Parking</option><option>Garden</option>
+        </select>
+        <select aria-label="Status" class="w-full px-2 py-1.5 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-label-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+          <option value>Status</option><option>Pending</option><option>In Progress</option><option>Resolved</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Stacked Row Card 1 -->
+    <article class="glass-card p-3.5 flex flex-col gap-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h2 class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Hallway lights stay on after 10 PM</h2>
+          <p class="font-body text-label-sm text-on-surface-muted mt-0.5" data-design-text-token="label-sm">Library · Rohan Verma (Student)</p>
+        </div>
+        <span class="px-2 py-0.5 rounded-full bg-overdue/20 border border-overdue/50 text-on-surface font-label text-label-sm shrink-0" data-design-text-token="label-sm">Overdue</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Category</span>
+          <select class="w-full px-2 py-1.5 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-label-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+            <option>Water</option><option selected>Electricity</option><option>Waste</option><option>Green Space</option><option>Other</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Priority</span>
+          <select class="w-full px-2 py-1.5 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-label-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+            <option>Low</option><option selected>Medium</option><option>High</option>
+          </select>
+        </label>
+        <label class="flex flex-col gap-1">
+          <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Status</span>
+          <select class="w-full px-2 py-1.5 rounded bg-surface-pill border border-white/15 text-on-surface font-body text-label-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+            <option selected>Pending</option><option>In Progress</option><option>Resolved</option>
+          </select>
+        </label>
+      </div>
+      <label class="flex flex-col gap-1">
+        <span class="font-label text-label-sm text-on-surface-muted" data-design-text-token="label-sm">Note (max 500)</span>
+        <input type="text" maxlength="500" placeholder="Add status note..." class="w-full px-2.5 py-1.5 rounded bg-surface-pill border border-white/15 text-on-surface placeholder-on-surface-muted font-body text-label-sm focus:outline-none focus:border-primary focus-visible:ring-2 focus-visible:ring-primary">
+      </label>
+      <button type="button" class="w-full py-2 rounded bg-primary text-on-primary font-label text-label-sm border border-white/15 cursor-pointer" data-design-text-token="label-sm">Save</button>
+    </article>
+
+    <!-- Pagination -->
+    <nav class="glass-card px-3.5 py-2.5 flex items-center justify-between" aria-label="Pagination">
+      <button type="button" disabled class="px-3 py-1 rounded bg-surface-active/50 border border-white/10 text-on-surface-muted font-label text-label-sm opacity-50 cursor-not-allowed" data-design-text-token="label-sm">Previous</button>
+      <span class="font-body text-label-sm text-on-surface-muted tabular-nums" data-design-text-token="label-sm">Page 1 of 3</span>
+      <button type="button" class="px-3 py-1 rounded bg-surface-pill border border-white/15 text-on-surface font-label text-label-sm cursor-pointer" data-design-text-token="label-sm">Next</button>
+    </nav>
+  </main>
+
+  <!-- Admin 60px Bottom Bar (More active for Manage) -->
+  <nav class="bottom-bar fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 items-center px-1" aria-label="Mobile primary navigation">
+    <a href="#globe" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-on-surface-muted"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9.5"></circle><path d="M2.5 12h19"></path></svg><span class="font-label text-label-sm" data-design-text-token="label-sm">Globe</span></a>
+    <a href="#dashboard" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-on-surface-muted"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg><span class="font-label text-label-sm" data-design-text-token="label-sm">Dashboard</span></a>
+    <a href="#report" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-on-surface-muted"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9.5"></circle><path d="M12 8v8"></path><path d="M8 12h8"></path></svg><span class="font-label text-label-sm" data-design-text-token="label-sm">Report</span></a>
+    <a href="#issues" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded text-on-surface-muted"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 6h11"></path><path d="M9 12h11"></path><path d="M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg><span class="font-label text-label-sm" data-design-text-token="label-sm">Issues</span></a>
+    <button type="button" aria-current="page" class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded bg-surface-active text-on-surface border border-white/15 cursor-pointer"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg><span class="font-label text-label-sm" data-design-text-token="label-sm">More</span></button>
+  </nav>
+
+
+</body></html>

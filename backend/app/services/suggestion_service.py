@@ -47,7 +47,7 @@ def _open_issue_counts(
         """
         SELECT category, location_id, COUNT(*) AS n
         FROM issues
-        WHERE status IN ('pending', 'in_progress')
+        WHERE status != 'resolved'
         GROUP BY category, location_id
         """
     ).fetchall()

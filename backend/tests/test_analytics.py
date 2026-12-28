@@ -34,8 +34,22 @@ SUMMARY_KEYS = {
     "impact",
     "insights",
 }
-TOTALS_KEYS = {"total", "pending", "in_progress", "resolved", "overdue"}
-CATEGORY_KEYS = {"category", "total", "pending", "in_progress", "resolved"}
+TOTALS_KEYS = {
+    "total",
+    "pending",
+    "in_progress",
+    "awaiting_verification",
+    "resolved",
+    "overdue",
+}
+CATEGORY_KEYS = {
+    "category",
+    "total",
+    "pending",
+    "in_progress",
+    "awaiting_verification",
+    "resolved",
+}
 LOCATION_KEYS = {"location_id", "location_name", "total", "open"}
 SDG_KEYS = {"sdg", "total", "resolved"}
 TREND_KEYS = {"date", "reported", "resolved"}
@@ -104,6 +118,7 @@ def test_empty_database_is_zero_filled_without_division_error(
         "total": 0,
         "pending": 0,
         "in_progress": 0,
+        "awaiting_verification": 0,
         "resolved": 0,
         "overdue": 0,
     }
@@ -117,6 +132,7 @@ def test_empty_database_is_zero_filled_without_division_error(
         assert item["total"] == 0
         assert item["pending"] == 0
         assert item["in_progress"] == 0
+        assert item["awaiting_verification"] == 0
         assert item["resolved"] == 0
 
     assert len(body["by_location"]) == 10
@@ -197,6 +213,9 @@ def test_seeded_summary_invariants(client: TestClient, settings: Settings) -> No
     expected_status = {
         "pending": sum(1 for row in rows if row["status"] == "pending"),
         "in_progress": sum(1 for row in rows if row["status"] == "in_progress"),
+        "awaiting_verification": sum(
+            1 for row in rows if row["status"] == "awaiting_verification"
+        ),
         "resolved": sum(1 for row in rows if row["status"] == "resolved"),
     }
     expected_overdue = sum(
@@ -210,12 +229,39 @@ def test_seeded_summary_invariants(client: TestClient, settings: Settings) -> No
     assert totals["total"] == total
     assert totals["pending"] == expected_status["pending"]
     assert totals["in_progress"] == expected_status["in_progress"]
+    assert (
+        totals["awaiting_verification"]
+        == expected_status["awaiting_verification"]
+    )
     assert totals["resolved"] == expected_status["resolved"]
     assert totals["overdue"] == expected_overdue
     assert (
-        totals["pending"] + totals["in_progress"] + totals["resolved"]
+        totals["pending"]
+        + totals["in_progress"]
+        + totals["awaiting_verification"]
+        + totals["resolved"]
         == totals["total"]
     )
+    # Seed showcases all four stages.
+    assert totals["awaiting_verification"] == 3
+    assert expected_status == {
+        "pending": 5,
+        "in_progress": 5,
+        "awaiting_verification": 3,
+        "resolved": 5,
+    }
+    # Overdue counts unresolved issues across every open status, including
+    # awaiting_verification.
+    overdue_awaiting = sum(
+        1
+        for row in rows
+        if row["status"] == "awaiting_verification"
+        and triage_service.is_overdue(
+            row["status"], row["priority"], row["created_at"], now
+        )
+    )
+    assert overdue_awaiting > 0
+    assert totals["overdue"] > overdue_awaiting
 
     assert body["resolution_rate"] == round(
         totals["resolved"] / totals["total"] * 100, 1
@@ -240,13 +286,17 @@ def test_seeded_summary_invariants(client: TestClient, settings: Settings) -> No
         sum(item["in_progress"] for item in body["by_category"])
         == totals["in_progress"]
     )
+    assert (
+        sum(item["awaiting_verification"] for item in body["by_category"])
+        == totals["awaiting_verification"]
+    )
     assert sum(item["resolved"] for item in body["by_category"]) == totals["resolved"]
 
     # by_location math invariants and order.
     assert [item["location_id"] for item in body["by_location"]] == LOCATION_ORDER
     assert sum(item["total"] for item in body["by_location"]) == totals["total"]
     assert sum(item["open"] for item in body["by_location"]) == (
-        totals["pending"] + totals["in_progress"]
+        totals["pending"] + totals["in_progress"] + totals["awaiting_verification"]
     )
 
     # by_sdg exact counts derived live from issue categories.
@@ -308,9 +358,16 @@ def test_seeded_summary_invariants(client: TestClient, settings: Settings) -> No
     )
 
     top_category = max(
-        body["by_category"], key=lambda item: item["pending"] + item["in_progress"]
+        body["by_category"],
+        key=lambda item: (
+            item["pending"] + item["in_progress"] + item["awaiting_verification"]
+        ),
     )
-    top_open = top_category["pending"] + top_category["in_progress"]
+    top_open = (
+        top_category["pending"]
+        + top_category["in_progress"]
+        + top_category["awaiting_verification"]
+    )
     assert top_open > 0
     assert any(
         CATEGORY_LABELS[top_category["category"]] in line

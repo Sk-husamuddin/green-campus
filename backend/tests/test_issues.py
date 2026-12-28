@@ -132,8 +132,14 @@ def test_create_issue_rules_explicit_fields_and_auth(client: TestClient) -> None
     assert body["support_count"] == 0
     assert body["supported_by_me"] is False
     assert body["has_photo"] is False
+    assert body["assigned_to"] is None
+    assert body["resolution_note"] == ""
+    assert body["has_resolution_photo"] is False
+    assert body["submitted_at"] is None
+    assert body["verified_by"] is None
     assert body["overdue"] is False
     assert body["photo"] is None
+    assert body["resolution_photo"] is None
     assert body["resolved_at"] is None
     assert body["created_at"] == body["updated_at"]
     assert len(body["history"]) == 1
@@ -569,6 +575,12 @@ def test_detail_photo_history_404_and_422(client: TestClient) -> None:
     body = detail.json()
     assert body["photo"] == PNG_DATA_URL
     assert body["has_photo"] is True
+    assert body["resolution_photo"] is None
+    assert body["has_resolution_photo"] is False
+    assert body["assigned_to"] is None
+    assert body["resolution_note"] == ""
+    assert body["submitted_at"] is None
+    assert body["verified_by"] is None
     assert len(body["history"]) == 2
     assert body["history"][0]["status"] == "pending"
     assert body["history"][0]["note"] == ""
@@ -636,6 +648,8 @@ def test_patch_admin_only_and_validation(client: TestClient) -> None:
         {"category": None},
         {"priority": None},
         {"note": None},
+        {"assigned_to_id": None},
+        {"assigned_to_id": 0},
         {"status": "done"},
         {"note": "x" * 501},
     ]
@@ -648,6 +662,24 @@ def test_patch_admin_only_and_validation(client: TestClient) -> None:
         assert response.status_code == 422, (body, response.status_code, response.text)
         assert response.json()["error"] == "validation_error"
 
+    # assigned_to_id must reference an existing staff user (422 non-staff, 404 missing).
+    student = _register(client, name="Not Staff", email="not.staff@example.com")
+    non_staff = client.patch(
+        f"/api/issues/{issue_id}",
+        json={"assigned_to_id": student["user"]["id"]},
+        headers=_bearer(admin_token),
+    )
+    assert non_staff.status_code == 422
+    assert non_staff.json()["error"] == "validation_error"
+
+    missing_staff = client.patch(
+        f"/api/issues/{issue_id}",
+        json={"assigned_to_id": 999999},
+        headers=_bearer(admin_token),
+    )
+    assert missing_staff.status_code == 404
+    assert missing_staff.json()["error"] == "not_found"
+
     null_body = client.patch(
         f"/api/issues/{issue_id}",
         content="null",
@@ -657,7 +689,7 @@ def test_patch_admin_only_and_validation(client: TestClient) -> None:
     assert null_body.json()["error"] == "validation_error"
 
 
-def test_patch_resolved_at_history_and_updated_at(
+def test_patch_resolved_direct_block_and_edits_work(
     client: TestClient, settings: Settings
 ) -> None:
     student_token = _login(client)
@@ -726,6 +758,24 @@ def test_patch_resolved_at_history_and_updated_at(
     assert changed_body["updated_at"] != old_updated_at
     assert len(changed_body["history"]) == 2
 
+    # Admin cannot jump directly to resolved from pending.
+    blocked = client.patch(
+        f"/api/issues/{issue_id}",
+        json={"status": "resolved", "note": "Fixed the leak"},
+        headers=_bearer(admin_token),
+    )
+    assert blocked.status_code == 409
+    assert blocked.json()["error"] == "conflict"
+    assert blocked.json()["detail"] == (
+        "Issue must be assigned to staff and submitted for verification before resolving"
+    )
+    still_pending = client.get(
+        f"/api/issues/{issue_id}", headers=_bearer(admin_token)
+    ).json()
+    assert still_pending["status"] == "pending"
+    assert still_pending["resolved_at"] is None
+    assert len(still_pending["history"]) == 2
+
     in_progress = client.patch(
         f"/api/issues/{issue_id}",
         json={"status": "in_progress"},
@@ -738,71 +788,24 @@ def test_patch_resolved_at_history_and_updated_at(
     assert in_progress.json()["history"][-1]["status"] == "in_progress"
     assert in_progress.json()["history"][-1]["note"] == ""
 
-    resolved = client.patch(
-        f"/api/issues/{issue_id}",
-        json={"status": "resolved", "note": "Fixed the leak"},
-        headers=_bearer(admin_token),
-    )
-    assert resolved.status_code == 200, resolved.text
-    resolved_body = resolved.json()
-    first_resolved_at = resolved_body["resolved_at"]
-    assert first_resolved_at is not None
-    assert resolved_body["status"] == "resolved"
-    assert len(resolved_body["history"]) == 4
-    assert resolved_body["history"][-1]["status"] == "resolved"
-    assert resolved_body["history"][-1]["note"] == "Fixed the leak"
-
-    # Repeated resolved preserves resolved_at; set updated_at back to prove
-    # a repeated value/note-only patch does not bump it.
-    frozen_updated = "2020-02-02T00:00:00Z"
-    _db_execute(
-        settings,
-        "UPDATE issues SET updated_at = ? WHERE id = ?",
-        (frozen_updated, issue_id),
-    )
-    repeat = client.patch(
-        f"/api/issues/{issue_id}",
-        json={"status": "resolved", "note": "Confirmed still resolved"},
-        headers=_bearer(admin_token),
-    )
-    assert repeat.status_code == 200, repeat.text
-    repeat_body = repeat.json()
-    assert repeat_body["resolved_at"] == first_resolved_at
-    assert repeat_body["updated_at"] == frozen_updated
-    assert len(repeat_body["history"]) == 5
-    assert repeat_body["history"][-1]["status"] == "resolved"
-    assert repeat_body["history"][-1]["note"] == "Confirmed still resolved"
-
-    reopened = client.patch(
-        f"/api/issues/{issue_id}",
-        json={"status": "in_progress"},
-        headers=_bearer(admin_token),
-    )
-    assert reopened.status_code == 200, reopened.text
-    reopened_body = reopened.json()
-    assert reopened_body["status"] == "in_progress"
-    assert reopened_body["resolved_at"] is None
-    assert reopened_body["updated_at"] != frozen_updated
-    assert len(reopened_body["history"]) == 6
-    assert reopened_body["history"][-1]["status"] == "in_progress"
-
-    resolved_again = client.patch(
+    # Still blocked while merely in_progress (no staff submission yet).
+    blocked_again = client.patch(
         f"/api/issues/{issue_id}",
         json={"status": "resolved"},
         headers=_bearer(admin_token),
     )
-    assert resolved_again.status_code == 200, resolved_again.text
-    assert resolved_again.json()["resolved_at"] is not None
-    assert len(resolved_again.json()["history"]) == 7
-    assert resolved_again.json()["history"][-1]["note"] == ""
+    assert blocked_again.status_code == 409
+    assert blocked_again.json()["error"] == "conflict"
 
-    row = _db_row(
-        settings,
-        "SELECT status, resolved_at FROM issues WHERE id = ?",
-        (issue_id,),
+    # Category edits remain allowed.
+    recategorized = client.patch(
+        f"/api/issues/{issue_id}",
+        json={"category": "waste"},
+        headers=_bearer(admin_token),
     )
-    assert row["status"] == "resolved"
-    assert row["resolved_at"] is not None
+    assert recategorized.status_code == 200, recategorized.text
+    assert recategorized.json()["category"] == "waste"
+    assert recategorized.json()["status"] == "in_progress"
 
 
 # ------------------------------------------------------------------ support
@@ -859,12 +862,27 @@ def test_support_idempotent_own_resolved_and_missing(client: TestClient) -> None
     assert matched["support_count"] == 1
     assert matched["supported_by_me"] is True
 
-    resolved = client.patch(
+    staff_items = client.get("/api/staff", headers=_bearer(admin_token)).json()["items"]
+    staff = staff_items[0]
+    staff_token = _login(client, staff["email"], "Staff@123")
+    assigned = client.patch(
         f"/api/issues/{issue_id}",
-        json={"status": "resolved"},
+        json={"assigned_to_id": staff["id"]},
         headers=_bearer(admin_token),
     )
-    assert resolved.status_code == 200
+    assert assigned.status_code == 200, assigned.text
+    submitted = client.post(
+        f"/api/issues/{issue_id}/submit-resolution",
+        json={"note": "Fixed the reported issue completely."},
+        headers=_bearer(staff_token),
+    )
+    assert submitted.status_code == 200, submitted.text
+    resolved = client.post(
+        f"/api/issues/{issue_id}/verify",
+        json={"approved": True},
+        headers=_bearer(admin_token),
+    )
+    assert resolved.status_code == 200, resolved.text
 
     support_resolved = client.post(
         f"/api/issues/{issue_id}/support", headers=_bearer(faculty_token)
@@ -937,7 +955,23 @@ def test_reset_admin_only_restores_seed_and_invalidates_tokens(
 
     conn = db.connect(settings.database_path)
     try:
-        assert conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] == 3
+        assert conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"] == 8
+        assert (
+            conn.execute(
+                "SELECT COUNT(*) AS n FROM users WHERE role = 'staff'"
+            ).fetchone()["n"]
+            == 5
+        )
         assert conn.execute("SELECT COUNT(*) AS n FROM issues").fetchone()["n"] == 18
+        statuses = {
+            row["status"]
+            for row in conn.execute("SELECT status FROM issues").fetchall()
+        }
+        assert statuses == {
+            "pending",
+            "in_progress",
+            "awaiting_verification",
+            "resolved",
+        }
     finally:
         conn.close()

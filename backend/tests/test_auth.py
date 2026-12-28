@@ -57,6 +57,7 @@ def test_register_student_faculty_duplicate(client: TestClient) -> None:
         "name": "New Student",
         "email": "new.student@example.com",
         "role": "student",
+        "department": "",
     }
     assert isinstance(body["token"], str) and body["token"]
 
@@ -144,9 +145,48 @@ def test_register_admin_admin_code_rules(
     )
     assert valid.status_code == 201, valid.text
     assert valid.json()["user"]["role"] == "admin"
+    assert valid.json()["user"]["department"] == ""
     me = client.get("/api/auth/me", headers=_bearer(valid.json()["token"]))
     assert me.status_code == 200
     assert me.json()["role"] == "admin"
+    assert me.json()["department"] == ""
+
+
+def test_register_staff_requires_admin_code_and_fails_closed(
+    client: TestClient, settings: Settings
+) -> None:
+    missing = _register(
+        client,
+        name="New Staff",
+        email="new.staff@example.com",
+        role="staff",
+    )
+    assert missing.status_code == 422
+    assert missing.json()["error"] == "validation_error"
+
+    wrong = _register(
+        client,
+        name="New Staff",
+        email="new.staff@example.com",
+        role="staff",
+        admin_code="wrong-code",
+    )
+    assert wrong.status_code == 403
+    assert wrong.json()["error"] == "forbidden"
+
+    valid = _register(
+        client,
+        name="New Staff",
+        email="new.staff@example.com",
+        role="staff",
+        admin_code=settings.admin_code,
+    )
+    assert valid.status_code == 201, valid.text
+    assert valid.json()["user"]["role"] == "staff"
+    assert valid.json()["user"]["department"] == ""
+    me = client.get("/api/auth/me", headers=_bearer(valid.json()["token"]))
+    assert me.status_code == 200
+    assert me.json()["role"] == "staff"
 
 
 def test_register_admin_fails_closed_when_admin_code_unset(
@@ -173,6 +213,16 @@ def test_register_admin_fails_closed_when_admin_code_unset(
         )
         assert missing.status_code == 422
 
+        staff = _register(
+            client,
+            name="Unset Staff",
+            email="unset.staff@example.com",
+            role="staff",
+            admin_code="anything",
+        )
+        assert staff.status_code == 403
+        assert staff.json()["error"] == "forbidden"
+
 
 def test_login_success_and_generic_401(client: TestClient) -> None:
     ok = _login(client, "student@greencampus.edu", "Student@123")
@@ -184,6 +234,7 @@ def test_login_success_and_generic_401(client: TestClient) -> None:
         "name": "Priya Nair",
         "email": "student@greencampus.edu",
         "role": "student",
+        "department": "",
     }
     me = client.get("/api/auth/me", headers=_bearer(body["token"]))
     assert me.status_code == 200
@@ -192,6 +243,22 @@ def test_login_success_and_generic_401(client: TestClient) -> None:
     admin_ok = _login(client, "admin@greencampus.edu", "Admin@123")
     assert admin_ok.status_code == 200
     assert admin_ok.json()["user"]["role"] == "admin"
+    assert admin_ok.json()["user"]["department"] == ""
+
+    staff_ok = _login(client, "water.staff@greencampus.edu", "Staff@123")
+    assert staff_ok.status_code == 200
+    assert staff_ok.json()["user"] == {
+        "id": staff_ok.json()["user"]["id"],
+        "name": "Ravi Kumar",
+        "email": "water.staff@greencampus.edu",
+        "role": "staff",
+        "department": "water",
+    }
+    staff_me = client.get(
+        "/api/auth/me", headers=_bearer(staff_ok.json()["token"])
+    )
+    assert staff_me.status_code == 200
+    assert staff_me.json() == staff_ok.json()["user"]
 
     unknown = _login(client, "nobody@example.com", "Student@123")
     wrong_password = _login(client, "student@greencampus.edu", "Wrong@123")

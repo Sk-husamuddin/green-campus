@@ -28,6 +28,7 @@ class CurrentUser:
     name: str
     email: str
     role: Role
+    department: str = ""
 
 
 def _unauthorized(detail: str = "Invalid or expired token") -> AppError:
@@ -64,7 +65,7 @@ def get_current_user(
 
     claims = decode_token(parts[1], settings)
     row = conn.execute(
-        "SELECT id, name, email, role, password_hash FROM users WHERE id = ?",
+        "SELECT id, name, email, role, department, password_hash FROM users WHERE id = ?",
         (claims.sub,),
     ).fetchone()
     if row is None:
@@ -81,6 +82,7 @@ def get_current_user(
         name=row["name"],
         email=row["email"],
         role=Role(row["role"]),
+        department=row["department"] or "",
     )
 
 
@@ -90,4 +92,13 @@ def require_admin(
     """Allow only admins; authenticated non-admins receive 403."""
     if current_user.role != Role.admin:
         raise AppError(403, "forbidden", "Admin access required")
+    return current_user
+
+
+def require_staff(
+    current_user: CurrentUser = Depends(get_current_user),
+) -> CurrentUser:
+    """Allow only department staff; authenticated non-staff receive 403."""
+    if current_user.role != Role.staff:
+        raise AppError(403, "forbidden", "Staff access required")
     return current_user

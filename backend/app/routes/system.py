@@ -18,10 +18,11 @@ from app.schemas import (
     Priority,
     PriorityMeta,
     ResetResponse,
+    StaffListResponse,
     Status,
     StatusMeta,
 )
-from app.services import seed_service
+from app.services import issue_service, seed_service
 
 router = APIRouter(tags=["system"])
 
@@ -61,6 +62,14 @@ def build_meta() -> MetaResponse:
 @router.get("/meta", response_model=MetaResponse)
 def meta() -> MetaResponse:
     return build_meta()
+
+
+@router.get("/staff", response_model=StaffListResponse)
+def list_staff(
+    _admin: CurrentUser = Depends(require_admin),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> StaffListResponse:
+    return issue_service.list_staff(conn)
 
 
 @router.post("/reset", response_model=ResetResponse)

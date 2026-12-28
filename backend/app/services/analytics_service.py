@@ -75,9 +75,16 @@ def _build_insights(
         insights.append("There are no open issues across campus right now.")
 
     top_category = max(
-        by_category, key=lambda item: item.pending + item.in_progress
+        by_category,
+        key=lambda item: (
+            item.pending + item.in_progress + item.awaiting_verification
+        ),
     )
-    top_open = top_category.pending + top_category.in_progress
+    top_open = (
+        top_category.pending
+        + top_category.in_progress
+        + top_category.awaiting_verification
+    )
     if top_open > 0:
         label = CATEGORY_LABELS[top_category.category.value]
         insights.append(
@@ -126,12 +133,19 @@ def summary(
     # ---------------------------------------------------------------- totals
     pending = 0
     in_progress = 0
+    awaiting_verification = 0
     resolved = 0
     overdue = 0
 
     # per-category / per-location / per-sdg accumulators
     category_counts: dict[str, dict[str, int]] = {
-        category.value: {"total": 0, "pending": 0, "in_progress": 0, "resolved": 0}
+        category.value: {
+            "total": 0,
+            "pending": 0,
+            "in_progress": 0,
+            "awaiting_verification": 0,
+            "resolved": 0,
+        }
         for category in Category
     }
     location_counts: dict[str, dict[str, int]] = {
@@ -162,6 +176,8 @@ def summary(
             pending += 1
         elif status == "in_progress":
             in_progress += 1
+        elif status == "awaiting_verification":
+            awaiting_verification += 1
         elif status == "resolved":
             resolved += 1
 
@@ -172,12 +188,17 @@ def summary(
 
         cat_bucket = category_counts[category]
         cat_bucket["total"] += 1
-        if status in ("pending", "in_progress", "resolved"):
+        if status in (
+            "pending",
+            "in_progress",
+            "awaiting_verification",
+            "resolved",
+        ):
             cat_bucket[status] += 1
 
         loc_bucket = location_counts[location_id]
         loc_bucket["total"] += 1
-        if status in ("pending", "in_progress"):
+        if status != "resolved":
             loc_bucket["open"] += 1
 
         for sdg in SDGS_BY_CATEGORY[Category(category)]:
@@ -206,6 +227,7 @@ def summary(
         total=total,
         pending=pending,
         in_progress=in_progress,
+        awaiting_verification=awaiting_verification,
         resolved=resolved,
         overdue=overdue,
     )

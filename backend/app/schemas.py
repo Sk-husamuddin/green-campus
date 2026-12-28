@@ -33,6 +33,7 @@ class Role(str, Enum):
     student = "student"
     faculty = "faculty"
     admin = "admin"
+    staff = "staff"
 
 
 class Category(str, Enum):
@@ -46,6 +47,7 @@ class Category(str, Enum):
 class Status(str, Enum):
     pending = "pending"
     in_progress = "in_progress"
+    awaiting_verification = "awaiting_verification"
     resolved = "resolved"
 
 
@@ -115,6 +117,9 @@ NoteText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=50
 PersonName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]  # never stripped
 AdminCode = Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)]
+ResolutionNoteText = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)
+]
 
 PHOTO_MAX_CHARS = 2_000_000
 _PHOTO_PREFIX = re.compile(r"^data:image/(jpeg|png|webp);base64,", re.IGNORECASE)
@@ -160,8 +165,10 @@ class RegisterRequest(_Request):
 
     @model_validator(mode="after")
     def _require_admin_code(self) -> "RegisterRequest":
-        if self.role is Role.admin and not self.admin_code:
-            raise ValueError("admin_code is required when role is admin")
+        if self.role in (Role.admin, Role.staff) and not self.admin_code:
+            raise ValueError(
+                f"admin_code is required when role is {self.role.value}"
+            )
         return self
 
 
@@ -191,16 +198,29 @@ class IssueUpdateRequest(_Request):
     category: Category | None = None
     priority: Priority | None = None
     note: NoteText | None = None
+    assigned_to_id: Annotated[int, Field(ge=1)] | None = None
 
     @model_validator(mode="after")
     def _check_patch(self) -> "IssueUpdateRequest":
         provided = self.model_fields_set
-        for name in ("status", "category", "priority", "note"):
+        for name in ("status", "category", "priority", "note", "assigned_to_id"):
             if name in provided and getattr(self, name) is None:
                 raise ValueError(f"{name} must not be null")
         if not provided:
-            raise ValueError("at least one of status, category, priority, note is required")
+            raise ValueError(
+                "at least one of status, category, priority, note, assigned_to_id is required"
+            )
         return self
+
+
+class ResolutionSubmitRequest(_Request):
+    note: ResolutionNoteText
+    photo: PhotoDataUrl = None
+
+
+class VerifyRequest(_Request):
+    approved: bool
+    note: NoteText | None = None
 
 
 class IssueListQuery(BaseModel):
@@ -216,6 +236,7 @@ class IssueListQuery(BaseModel):
     status: Status | None = None
     q: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
     mine: bool = False
+    assigned_to_me: bool = False
     sort: Literal["newest", "priority"] = "newest"
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=20, ge=1, le=50)
@@ -236,6 +257,7 @@ class User(_Response):
     name: str
     email: EmailStr
     role: Role
+    department: str
 
 
 class AuthResponse(_Response):
@@ -243,10 +265,25 @@ class AuthResponse(_Response):
     user: User
 
 
+class StaffListResponse(_Response):
+    items: list[User]
+
+
 class Reporter(_Response):
     id: int
     name: str
     role: Role
+
+
+class AssignedStaff(_Response):
+    id: int
+    name: str
+    department: str
+
+
+class VerifiedBy(_Response):
+    id: int
+    name: str
 
 
 class HistoryEntry(_Response):
@@ -271,6 +308,11 @@ class Issue(_Response):
     support_count: int = Field(ge=0)
     supported_by_me: bool
     has_photo: bool
+    assigned_to: AssignedStaff | None
+    resolution_note: str
+    has_resolution_photo: bool
+    submitted_at: UtcDatetime | None
+    verified_by: VerifiedBy | None
     overdue: bool
     created_at: UtcDatetime
     updated_at: UtcDatetime
@@ -279,6 +321,7 @@ class Issue(_Response):
 
 class IssueDetail(Issue):
     photo: str | None
+    resolution_photo: str | None
     history: list[HistoryEntry]
 
 
@@ -340,6 +383,7 @@ class Totals(_Response):
     total: int
     pending: int
     in_progress: int
+    awaiting_verification: int
     resolved: int
     overdue: int
 
@@ -349,6 +393,7 @@ class CategoryBreakdown(_Response):
     total: int
     pending: int
     in_progress: int
+    awaiting_verification: int
     resolved: int
 
 

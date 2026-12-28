@@ -479,9 +479,25 @@ def test_analyze_similar_issues_limit_overlap_and_unresolved(
         "nothing shared with those probes at all",
     )
 
-    patched = client.patch(
+    staff_list = client.get("/api/staff", headers=_bearer(admin_token))
+    assert staff_list.status_code == 200, staff_list.text
+    staff = staff_list.json()["items"][0]
+    staff_token = _login(client, staff["email"], "Staff@123")
+    assigned = client.patch(
         f"/api/issues/{resolved}",
-        json={"status": "resolved"},
+        json={"assigned_to_id": staff["id"]},
+        headers=_bearer(admin_token),
+    )
+    assert assigned.status_code == 200, assigned.text
+    submitted = client.post(
+        f"/api/issues/{resolved}/submit-resolution",
+        json={"note": "Resolved the probe issue for the similarity test."},
+        headers=_bearer(staff_token),
+    )
+    assert submitted.status_code == 200, submitted.text
+    patched = client.post(
+        f"/api/issues/{resolved}/verify",
+        json={"approved": True, "note": "Verified probe resolution."},
         headers=_bearer(admin_token),
     )
     assert patched.status_code == 200, patched.text
