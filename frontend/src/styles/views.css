@@ -3820,3 +3820,119 @@
     min-width: 0;
   }
 }
+
+/* ==================================================================
+   Duplicate detection & canonical counting (Paper & Pine)
+   ================================================================== */
+.report-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #d4b96c;
+  background: #f9f2dc;
+  color: #6b4c0f;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-card__merged {
+  margin: 4px 0 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid #d4b96c;
+  background: #f9f2dc;
+  color: #6b4c0f;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 15px;
+  display: inline-flex;
+  align-self: flex-start;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-success--merged {
+  border-color: #d4b96c;
+  background: #fdf8e7;
+  color: #5b400b;
+}
+
+.report-success--merged .gc-inline-notice__icon {
+  color: #a66e18;
+}
+
+.issue-detail__linked {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #e6d7a8;
+  background: #fdfaf0;
+}
+
+.linked-reports {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.linked-report {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-hairline);
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.linked-report__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--on-surface-muted);
+}
+
+.linked-report__reporter {
+  font-weight: 700;
+  color: var(--on-surface);
+}
+
+.linked-report__loc {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-hairline);
+  font-size: 11px;
+  color: var(--on-surface);
+}
+
+.linked-report__time {
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.linked-report__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 19px;
+  color: var(--text-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.linked-report__photo {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary);
+}

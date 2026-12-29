@@ -9,7 +9,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
 
 from app.config import Settings
 from app.deps import (
@@ -27,6 +27,7 @@ from app.schemas import (
     IssueDetail,
     IssueListQuery,
     IssueListResponse,
+    IssueMergeRequest,
     IssueUpdateRequest,
     LocationId,
     ResolutionSubmitRequest,
@@ -44,10 +45,18 @@ IssueId = Annotated[int, Path(ge=1)]
 @router.post("", response_model=IssueDetail, status_code=201)
 def create_issue(
     payload: IssueCreateRequest,
+    request: Request,
+    response: Response,
     current_user: CurrentUser = Depends(get_current_user),
     conn: sqlite3.Connection = Depends(get_db),
 ) -> IssueDetail:
-    return issue_service.create_issue(conn, current_user.id, payload)
+    settings: Settings = request.app.state.settings
+    detail = issue_service.create_issue(
+        conn, current_user.id, payload, settings=settings
+    )
+    if detail.merged_duplicate:
+        response.status_code = 200
+    return detail
 
 
 @router.get("", response_model=IssueListResponse)
@@ -128,6 +137,18 @@ def verify_issue(
     conn: sqlite3.Connection = Depends(get_db),
 ) -> IssueDetail:
     return issue_service.verify_issue(
+        conn, issue_id, current_user.id, payload
+    )
+
+
+@router.post("/{issue_id}/merge", response_model=IssueDetail)
+def merge_issue(
+    issue_id: IssueId,
+    payload: IssueMergeRequest,
+    current_user: CurrentUser = Depends(require_admin),
+    conn: sqlite3.Connection = Depends(get_db),
+) -> IssueDetail:
+    return issue_service.merge_issue(
         conn, issue_id, current_user.id, payload
     )
 

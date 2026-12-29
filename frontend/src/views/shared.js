@@ -7,6 +7,15 @@
 import { getMeta } from '../api/client.js';
 import { sdgById } from '../data/sdgs.js';
 import {
+  categoryLabel,
+  formatNumberLocale,
+  locationLabel,
+  onLangChange,
+  priorityLabel,
+  statusLabel,
+  t,
+} from '../i18n/index.js';
+import {
   CATEGORY_LABELS,
   PRIORITY_LABELS,
   STATUS_LABELS,
@@ -19,25 +28,91 @@ import {
 
 export const PROJECT_SDG_IDS = Object.freeze([6, 7, 11, 12, 13]);
 
+// Labels are getters so fallback lists always reflect the active language.
 export const FALLBACK_CATEGORIES = Object.freeze([
-  { id: 'water', label: 'Water', sdgs: [6, 12] },
-  { id: 'electricity', label: 'Electricity', sdgs: [7, 13] },
-  { id: 'waste', label: 'Waste', sdgs: [11, 12] },
-  { id: 'green_space', label: 'Green Space', sdgs: [11, 13] },
-  { id: 'other', label: 'Other', sdgs: [11] },
+  {
+    id: 'water',
+    get label() {
+      return categoryLabel('water');
+    },
+    sdgs: [6, 12],
+  },
+  {
+    id: 'electricity',
+    get label() {
+      return categoryLabel('electricity');
+    },
+    sdgs: [7, 13],
+  },
+  {
+    id: 'waste',
+    get label() {
+      return categoryLabel('waste');
+    },
+    sdgs: [11, 12],
+  },
+  {
+    id: 'green_space',
+    get label() {
+      return categoryLabel('green_space');
+    },
+    sdgs: [11, 13],
+  },
+  {
+    id: 'other',
+    get label() {
+      return categoryLabel('other');
+    },
+    sdgs: [11],
+  },
 ]);
 
 export const FALLBACK_STATUSES = Object.freeze([
-  { id: 'pending', label: 'Pending' },
-  { id: 'in_progress', label: 'In Progress' },
-  { id: 'awaiting_verification', label: 'Awaiting Verification' },
-  { id: 'resolved', label: 'Resolved' },
+  {
+    id: 'pending',
+    get label() {
+      return statusLabel('pending');
+    },
+  },
+  {
+    id: 'in_progress',
+    get label() {
+      return statusLabel('in_progress');
+    },
+  },
+  {
+    id: 'awaiting_verification',
+    get label() {
+      return statusLabel('awaiting_verification');
+    },
+  },
+  {
+    id: 'resolved',
+    get label() {
+      return statusLabel('resolved');
+    },
+  },
 ]);
 
 export const FALLBACK_PRIORITIES = Object.freeze([
-  { id: 'low', label: 'Low' },
-  { id: 'medium', label: 'Medium' },
-  { id: 'high', label: 'High' },
+  {
+    id: 'low',
+    get label() {
+      return priorityLabel('low');
+    },
+  },
+  {
+    id: 'medium',
+    get label() {
+      return priorityLabel('medium');
+    },
+  },
+  {
+    id: 'high',
+    get label() {
+      return priorityLabel('high');
+    },
+  },
 ]);
 
 // Static, trusted inline SVG (no icon font / CDN).
@@ -60,17 +135,16 @@ export function safeNonNegative(value) {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-/** Deterministic grouped number string with up to maxFraction decimals. */
+/** Locale-aware grouped number string (en-IN / te-IN / hi-IN) with up to maxFraction decimals. */
 export function formatNumber(value, maxFraction = 1) {
   const n = Number(value);
   if (!Number.isFinite(n)) return '0';
   const digits = Math.max(0, Math.trunc(maxFraction));
-  const factor = 10 ** digits;
-  const rounded = Math.round(Math.abs(n) * factor) / factor;
-  const [intPart, fracPart] = String(rounded).split('.');
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const sign = n < 0 && rounded !== 0 ? '-' : '';
-  return `${sign}${grouped}${fracPart ? `.${fracPart}` : ''}`;
+  const normalized = Object.is(n, -0) ? 0 : n;
+  return formatNumberLocale(normalized, {
+    maximumFractionDigits: digits,
+    minimumFractionDigits: 0,
+  });
 }
 
 export function formatInt(value) {
@@ -88,7 +162,7 @@ export function formatHoursValue(value) {
   if (value === null || value === undefined || value === '') return '—';
   const n = Number(value);
   if (!Number.isFinite(n) || n < 0) return '—';
-  return `${formatNumber(n, 1)} hrs`;
+  return t('common.hoursValue', { value: formatNumber(n, 1) });
 }
 
 // --------------------------------------------------------------- meta
@@ -96,34 +170,62 @@ function fallbackLabel(id) {
   return CATEGORY_LABELS[id] || STATUS_LABELS[id] || PRIORITY_LABELS[id] || String(id);
 }
 
-function normalizeLabeledList(list, fallback) {
+function normalizeLabeledList(list, fallback, translate) {
   const items = Array.isArray(list) ? list : [];
   const out = [];
   for (const item of items) {
     if (!item || typeof item !== 'object' || item.id === null || item.id === undefined) continue;
     const id = String(item.id);
-    const rawLabel = item.label;
-    const label = typeof rawLabel === 'string' && rawLabel.trim() ? rawLabel : fallbackLabel(id);
-    out.push({ ...item, id, label });
+    const rawLabel = typeof item.label === 'string' && item.label.trim() ? item.label.trim() : '';
+    const fallbackText = rawLabel || fallbackLabel(id);
+    // Known enum IDs always use the localized label; custom backend labels pass through.
+    out.push({ ...item, id, rawLabel: fallbackText, label: translate(id, fallbackText) });
   }
-  return out.length ? out : fallback.map((item) => ({ ...item }));
+  if (out.length) return out;
+  return fallback.map((item) => {
+    const rawLabel = typeof item.rawLabel === 'string' && item.rawLabel ? item.rawLabel : item.label;
+    return { ...item, rawLabel, label: translate(item.id, rawLabel) };
+  });
 }
 
 export function normalizeMeta(raw) {
   const src = raw && typeof raw === 'object' ? raw : {};
-  const categories = normalizeLabeledList(src.categories, FALLBACK_CATEGORIES);
-  const statuses = normalizeLabeledList(src.statuses, FALLBACK_STATUSES);
-  const priorities = normalizeLabeledList(src.priorities, FALLBACK_PRIORITIES);
+  const categories = normalizeLabeledList(src.categories, FALLBACK_CATEGORIES, categoryLabel);
+  const statuses = normalizeLabeledList(src.statuses, FALLBACK_STATUSES, statusLabel);
+  const priorities = normalizeLabeledList(src.priorities, FALLBACK_PRIORITIES, priorityLabel);
   const locations = (Array.isArray(src.locations) ? src.locations : [])
     .filter((loc) => loc && typeof loc === 'object' && loc.id !== null && loc.id !== undefined)
-    .map((loc) => ({
-      ...loc,
-      id: String(loc.id),
-      name: typeof loc.name === 'string' && loc.name.trim() ? loc.name : String(loc.id),
-      row: Number(loc.row),
-      col: Number(loc.col),
-    }));
+    .map((loc) => {
+      const id = String(loc.id);
+      const rawName = typeof loc.name === 'string' && loc.name.trim() ? loc.name.trim() : id;
+      return {
+        ...loc,
+        id,
+        rawName,
+        // Known campus location IDs use localized names; unknown IDs keep the backend name.
+        name: locationLabel(id, rawName),
+        row: Number(loc.row),
+        col: Number(loc.col),
+      };
+    });
   return { categories, statuses, priorities, locations };
+}
+
+/** Recompute localized labels/names on a normalized meta object in place. */
+function localizeMetaInPlace(meta) {
+  if (!meta || typeof meta !== 'object') return;
+  for (const item of meta.categories || []) {
+    item.label = categoryLabel(item.id, item.rawLabel || item.label || item.id);
+  }
+  for (const item of meta.statuses || []) {
+    item.label = statusLabel(item.id, item.rawLabel || item.label || item.id);
+  }
+  for (const item of meta.priorities || []) {
+    item.label = priorityLabel(item.id, item.rawLabel || item.label || item.id);
+  }
+  for (const loc of meta.locations || []) {
+    loc.name = locationLabel(loc.id, loc.rawName || loc.name || loc.id);
+  }
 }
 
 let metaCache = null;
@@ -148,31 +250,39 @@ export async function loadMeta({ force = false, signal } = {}) {
   return normalized;
 }
 
+// Keep the shared meta cache (and every view holding the same reference)
+// in sync when the UI language changes.
+onLangChange(() => localizeMetaInPlace(metaCache));
+
 // ------------------------------------------------------------- badges
 function labelFromList(list, id) {
   if (!Array.isArray(list)) return '';
   const found = list.find((item) => item && String(item.id) === String(id));
-  return found && typeof found.label === 'string' ? found.label : '';
+  return found && typeof found.rawLabel === 'string' && found.rawLabel
+    ? found.rawLabel
+    : found && typeof found.label === 'string'
+      ? found.label
+      : '';
 }
 
 export function categoryBadgeFor(value, meta) {
   const id = String(value ?? '');
   if (!id) return '';
-  const label = labelFromList(meta?.categories, id) || CATEGORY_LABELS[id] || id;
+  const label = categoryLabel(id, labelFromList(meta?.categories, id) || id);
   return categoryBadge(id, label);
 }
 
 export function statusBadgeFor(value, meta) {
   const id = String(value ?? '');
   if (!id) return '';
-  const label = labelFromList(meta?.statuses, id) || STATUS_LABELS[id] || id;
+  const label = statusLabel(id, labelFromList(meta?.statuses, id) || id);
   return statusBadge(id, label);
 }
 
 export function priorityBadgeFor(value, meta) {
   const id = String(value ?? '');
   if (!id) return '';
-  const label = labelFromList(meta?.priorities, id) || PRIORITY_LABELS[id] || id;
+  const label = priorityLabel(id, labelFromList(meta?.priorities, id) || id);
   return priorityBadge(id, label);
 }
 
@@ -196,7 +306,7 @@ export function sdgChipsHtml(sdgs) {
   return chips.join('');
 }
 
-export function photoFlagHtml(label = 'Includes a photo') {
+export function photoFlagHtml(label = t('issues.photoIncluded')) {
   const text = escapeHtml(label);
   return `<span class="issue-photo-flag" title="${text}" aria-label="${text}">${PHOTO_ICON_SVG}</span>`;
 }
@@ -206,10 +316,11 @@ export function assignedStaffHtml(assignedTo) {
   if (!assignedTo || typeof assignedTo !== 'object') return '';
   const name = typeof assignedTo.name === 'string' && assignedTo.name.trim()
     ? assignedTo.name.trim()
-    : 'Staff member';
+    : t('common.staffMember');
   const dept = departmentLabel(assignedTo.department);
   const suffix = dept ? ` · ${dept}` : '';
-  return `<span class="assigned-chip" title="Assigned to: ${escapeHtml(name + suffix)}">Assigned to: <strong>${escapeHtml(name)}</strong>${escapeHtml(suffix)}</span>`;
+  const label = t('common.assignedTo');
+  return `<span class="assigned-chip" title="${escapeHtml(`${label}: ${name}${suffix}`)}">${escapeHtml(label)}: <strong>${escapeHtml(name)}</strong>${escapeHtml(suffix)}</span>`;
 }
 
 // ------------------------------------------------------------ options

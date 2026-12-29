@@ -165,6 +165,21 @@
   gap: 10px;
 }
 
+/* Compact 3-pill language toggle in the deep-pine sidebar footer (fits 180px inner width). */
+.shell-sidebar__lang {
+  width: 100%;
+  min-width: 0;
+}
+
+.shell-sidebar__lang .lang-switcher {
+  width: 100%;
+  min-width: 0;
+}
+
+.shell-sidebar__lang .lang-pill {
+  padding: 6px 2px;
+}
+
 .shell-sound-btn {
   display: flex;
   align-items: center;
@@ -545,6 +560,36 @@
   .shell-more__close .icon {
     width: 15px;
     height: 15px;
+  }
+
+  /* Language toggle row sits at the top of the More sheet (zero overflow at 390px). */
+  .shell-more__lang {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+    padding: 2px 2px 0;
+  }
+
+  .shell-more__lang-label {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
+    color: var(--pine-muted);
+  }
+
+  .shell-more__lang .lang-switcher {
+    flex: 0 1 200px;
+    width: min(200px, 64%);
+    min-width: 0;
+  }
+
+  .shell-more__lang .lang-pill {
+    padding: 6px 4px;
+    font-size: 12px;
   }
 
   .shell-more__list {

@@ -12,18 +12,21 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from app import db
+from app.config import Settings
 from app.constants import LOCATION_BY_ID, OVERDUE_HOURS
 from app.errors import AppError
 from app.schemas import (
     SDGS_BY_CATEGORY,
     AssignedStaff,
     Category,
+    DuplicateReportItem,
     HistoryEntry,
     Issue,
     IssueCreateRequest,
     IssueDetail,
     IssueListQuery,
     IssueListResponse,
+    IssueMergeRequest,
     IssueUpdateRequest,
     Priority,
     Reporter,
@@ -36,7 +39,7 @@ from app.schemas import (
     VerifiedBy,
     VerifyRequest,
 )
-from app.services import triage_service
+from app.services import duplicate_service, triage_service
 from app.timeutils import parse_iso, to_iso, utc_now
 
 DIRECT_RESOLVE_ERROR = (
@@ -86,6 +89,8 @@ def _issue_kwargs(row: sqlite3.Row, now: datetime) -> dict[str, Any]:
         "support_count": int(row["support_count"]),
         "supported_by_me": bool(row["supported_by_me"]),
         "has_photo": bool(row["has_photo"]),
+        "duplicate_reports_count": int(row["duplicate_reports_count"]),
+        "report_count": 1 + int(row["duplicate_reports_count"]),
         "assigned_to": assigned_to,
         "resolution_note": row["resolution_note"] or "",
         "has_resolution_photo": bool(row["has_resolution_photo"]),
@@ -125,6 +130,7 @@ _ISSUE_SELECT_COLUMNS = """
         SELECT 1 FROM issue_supports sm
         WHERE sm.issue_id = i.id AND sm.user_id = ?
     ) THEN 1 ELSE 0 END AS supported_by_me,
+    COALESCE(dc.duplicate_count, 0) AS duplicate_reports_count,
     CASE WHEN i.photo IS NOT NULL THEN 1 ELSE 0 END AS has_photo,
     i.created_at, i.updated_at, i.resolved_at
 """
@@ -138,7 +144,29 @@ _ISSUE_JOINS = """
         FROM issue_supports
         GROUP BY issue_id
     ) sc ON sc.issue_id = i.id
+    LEFT JOIN (
+        SELECT duplicate_of_id, COUNT(*) AS duplicate_count
+        FROM issues
+        WHERE duplicate_of_id IS NOT NULL
+        GROUP BY duplicate_of_id
+    ) dc ON dc.duplicate_of_id = i.id
 """
+
+
+def _merge_history_note(
+    reporter_name: str,
+    location_label: str,
+    reason: str,
+    total_reports: int,
+) -> str:
+    short_reason = (reason or "matched existing report").strip()
+    if len(short_reason) > 200:
+        short_reason = short_reason[:197].rstrip() + "..."
+    note = (
+        f"Additional report merged from {reporter_name} ({location_label}): "
+        f"{short_reason} (total reports: {total_reports})"
+    )
+    return note[:500]
 
 
 # ------------------------------------------------------------------- create
@@ -147,8 +175,9 @@ def create_issue(
     user_id: int,
     payload: IssueCreateRequest,
     now: datetime | None = None,
+    settings: Settings | None = None,
 ) -> IssueDetail:
-    """Classify with rules before opening the write transaction, then insert."""
+    """Classify with rules, check for duplicates before tx, then insert."""
     rule_category, rule_priority, _sdgs, _reason = triage_service.classify_rules(
         payload.title, payload.description, payload.location_id.value
     )
@@ -163,38 +192,124 @@ def create_issue(
         else rule_priority.value
     )
 
+    # Duplicate detection runs BEFORE opening the write transaction so SQLite
+    # is never locked across an optional Groq HTTP request.
+    dup_match = duplicate_service.find_duplicate(
+        conn,
+        title=payload.title,
+        description=payload.description,
+        location_id=payload.location_id.value,
+        location_detail=payload.location_detail,
+        category=category,
+        settings=settings,
+    )
+
     reference = _reference_now(now)
     now_iso = to_iso(reference)
-    with db.tx(conn):
-        cursor = conn.execute(
-            """
-            INSERT INTO issues (
-                title, description, category, priority, status,
-                location_id, location_detail, reporter_id, photo,
-                created_at, updated_at, resolved_at
-            ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, NULL)
-            """,
-            (
-                payload.title,
-                payload.description,
-                category,
-                priority,
-                payload.location_id.value,
-                payload.location_detail,
-                user_id,
-                payload.photo,
-                now_iso,
-                now_iso,
-            ),
-        )
-        issue_id = int(cursor.lastrowid)
-        conn.execute(
-            "INSERT INTO issue_history (issue_id, status, note, by_user_id, created_at)"
-            " VALUES (?, 'pending', '', ?, ?)",
-            (issue_id, user_id, now_iso),
-        )
+    merged_canonical_id: int | None = None
 
-    return get_issue(conn, issue_id, user_id, now=reference)
+    with db.tx(conn):
+        canonical_row = None
+        if dup_match is not None:
+            canonical_row = conn.execute(
+                """
+                SELECT id, status, location_id
+                FROM issues
+                WHERE id = ?
+                  AND duplicate_of_id IS NULL
+                  AND status != 'resolved'
+                """,
+                (dup_match.canonical_id,),
+            ).fetchone()
+
+        if canonical_row is not None:
+            canonical_id = int(canonical_row["id"])
+            canonical_status = canonical_row["status"]
+            conn.execute(
+                """
+                INSERT INTO issues (
+                    title, description, category, priority, status,
+                    location_id, location_detail, reporter_id, photo,
+                    duplicate_of_id, created_at, updated_at, resolved_at
+                ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, NULL)
+                """,
+                (
+                    payload.title,
+                    payload.description,
+                    category,
+                    priority,
+                    payload.location_id.value,
+                    payload.location_detail,
+                    user_id,
+                    payload.photo,
+                    canonical_id,
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            child_count = int(
+                conn.execute(
+                    "SELECT COUNT(*) AS n FROM issues WHERE duplicate_of_id = ?",
+                    (canonical_id,),
+                ).fetchone()["n"]
+            )
+            total_reports = 1 + child_count
+            reporter_row = conn.execute(
+                "SELECT name FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+            reporter_name = reporter_row["name"] if reporter_row else "Campus user"
+            location_label = (
+                payload.location_detail.strip()
+                or LOCATION_BY_ID[payload.location_id.value]["name"]
+            )
+            merge_note = _merge_history_note(
+                reporter_name, location_label, dup_match.reason, total_reports
+            )
+            conn.execute(
+                "UPDATE issues SET updated_at = ? WHERE id = ?",
+                (now_iso, canonical_id),
+            )
+            conn.execute(
+                "INSERT INTO issue_history (issue_id, status, note, by_user_id, created_at)"
+                " VALUES (?, ?, ?, ?, ?)",
+                (canonical_id, canonical_status, merge_note, user_id, now_iso),
+            )
+            merged_canonical_id = canonical_id
+            target_issue_id = canonical_id
+        else:
+            cursor = conn.execute(
+                """
+                INSERT INTO issues (
+                    title, description, category, priority, status,
+                    location_id, location_detail, reporter_id, photo,
+                    duplicate_of_id, created_at, updated_at, resolved_at
+                ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, NULL, ?, ?, NULL)
+                """,
+                (
+                    payload.title,
+                    payload.description,
+                    category,
+                    priority,
+                    payload.location_id.value,
+                    payload.location_detail,
+                    user_id,
+                    payload.photo,
+                    now_iso,
+                    now_iso,
+                ),
+            )
+            target_issue_id = int(cursor.lastrowid)
+            conn.execute(
+                "INSERT INTO issue_history (issue_id, status, note, by_user_id, created_at)"
+                " VALUES (?, 'pending', '', ?, ?)",
+                (target_issue_id, user_id, now_iso),
+            )
+
+    detail = get_issue(conn, target_issue_id, user_id, now=reference)
+    if merged_canonical_id is not None:
+        return detail.model_copy(update={"merged_duplicate": True})
+    return detail
 
 
 # --------------------------------------------------------------------- list
@@ -206,7 +321,7 @@ def list_issues(
 ) -> IssueListResponse:
     """Return one page of issues using one list query + one COUNT(*)."""
     reference = _reference_now(now)
-    where: list[str] = []
+    where: list[str] = ["i.duplicate_of_id IS NULL"]
     params: list[Any] = []
 
     if query.category is not None:
@@ -229,8 +344,12 @@ def list_issues(
         )
         params.extend([pattern, pattern, pattern])
     if query.mine:
-        where.append("i.reporter_id = ?")
-        params.append(user_id)
+        where.append(
+            "(i.reporter_id = ? OR EXISTS ("
+            "SELECT 1 FROM issues d WHERE d.duplicate_of_id = i.id AND d.reporter_id = ?"
+            "))"
+        )
+        params.extend([user_id, user_id])
     if query.assigned_to_me:
         where.append("i.assigned_to_id = ?")
         params.append(user_id)
@@ -304,13 +423,26 @@ def get_issue(
     now: datetime | None = None,
 ) -> IssueDetail:
     reference = _reference_now(now)
+    # If caller requests a merged duplicate child row, resolve to its canonical parent.
+    parent_row = conn.execute(
+        "SELECT duplicate_of_id FROM issues WHERE id = ?",
+        (issue_id,),
+    ).fetchone()
+    if parent_row is None:
+        raise AppError(404, "not_found", "Issue not found")
+    canonical_id = (
+        int(parent_row["duplicate_of_id"])
+        if parent_row["duplicate_of_id"] is not None
+        else issue_id
+    )
+
     row = conn.execute(
         "SELECT "
         + _ISSUE_SELECT_COLUMNS
         + ", i.photo, i.resolution_photo"
         + _ISSUE_JOINS
         + " WHERE i.id = ?",
-        (user_id, issue_id),
+        (user_id, canonical_id),
     ).fetchone()
     if row is None:
         raise AppError(404, "not_found", "Issue not found")
@@ -323,7 +455,7 @@ def get_issue(
         WHERE h.issue_id = ?
         ORDER BY h.created_at ASC, h.id ASC
         """,
-        (issue_id,),
+        (canonical_id,),
     ).fetchall()
     history = [
         HistoryEntry(
@@ -334,12 +466,136 @@ def get_issue(
         )
         for entry in history_rows
     ]
+    dup_rows = conn.execute(
+        """
+        SELECT d.id, d.title, d.description, d.location_detail,
+               CASE WHEN d.photo IS NOT NULL THEN 1 ELSE 0 END AS has_photo,
+               d.created_at, u.name AS reporter_name, u.role AS reporter_role
+        FROM issues d
+        JOIN users u ON u.id = d.reporter_id
+        WHERE d.duplicate_of_id = ?
+        ORDER BY d.created_at ASC, d.id ASC
+        """,
+        (canonical_id,),
+    ).fetchall()
+    duplicate_reports = [
+        DuplicateReportItem(
+            id=int(dup["id"]),
+            title=dup["title"],
+            description=dup["description"],
+            location_detail=dup["location_detail"] or "",
+            reporter_name=dup["reporter_name"],
+            reporter_role=Role(dup["reporter_role"]),
+            has_photo=bool(dup["has_photo"]),
+            created_at=parse_iso(dup["created_at"]),
+        )
+        for dup in dup_rows
+    ]
     return IssueDetail(
         **_issue_kwargs(row, reference),
         photo=row["photo"],
         resolution_photo=row["resolution_photo"],
         history=history,
+        duplicate_reports=duplicate_reports,
     )
+
+
+# -------------------------------------------------------------------- merge
+def merge_issue(
+    conn: sqlite3.Connection,
+    canonical_id: int,
+    admin_id: int,
+    payload: IssueMergeRequest,
+    now: datetime | None = None,
+) -> IssueDetail:
+    """Admin safety net: manually link duplicate_id into canonical_id."""
+    duplicate_id = payload.duplicate_id
+    if duplicate_id == canonical_id:
+        raise AppError(
+            422, "validation_error", "Cannot merge an issue into itself"
+        )
+    reference = _reference_now(now)
+    now_iso = to_iso(reference)
+
+    with db.tx(conn):
+        canonical = conn.execute(
+            "SELECT id, status, location_id, duplicate_of_id FROM issues WHERE id = ?",
+            (canonical_id,),
+        ).fetchone()
+        if canonical is None:
+            raise AppError(404, "not_found", "Canonical issue not found")
+        if canonical["duplicate_of_id"] is not None:
+            raise AppError(
+                409,
+                "conflict",
+                "Target issue is already merged into another issue",
+            )
+
+        dup = conn.execute(
+            """
+            SELECT i.id, i.status, i.location_id, i.location_detail,
+                   i.duplicate_of_id, u.name AS reporter_name
+            FROM issues i
+            JOIN users u ON u.id = i.reporter_id
+            WHERE i.id = ?
+            """,
+            (duplicate_id,),
+        ).fetchone()
+        if dup is None:
+            raise AppError(404, "not_found", "Duplicate issue not found")
+        if dup["duplicate_of_id"] is not None:
+            raise AppError(
+                409,
+                "conflict",
+                "Duplicate issue is already linked to another canonical issue",
+            )
+        has_children = conn.execute(
+            "SELECT 1 FROM issues WHERE duplicate_of_id = ? LIMIT 1",
+            (duplicate_id,),
+        ).fetchone()
+        if has_children is not None:
+            raise AppError(
+                409,
+                "conflict",
+                "Duplicate issue already has linked reports and cannot be merged",
+            )
+        if (canonical["status"] == "resolved") != (dup["status"] == "resolved"):
+            raise AppError(
+                409,
+                "conflict",
+                "Cannot merge a resolved issue with an open issue",
+            )
+
+        conn.execute(
+            "UPDATE issues SET duplicate_of_id = ? WHERE id = ?",
+            (canonical_id, duplicate_id),
+        )
+        child_count = int(
+            conn.execute(
+                "SELECT COUNT(*) AS n FROM issues WHERE duplicate_of_id = ?",
+                (canonical_id,),
+            ).fetchone()["n"]
+        )
+        total_reports = 1 + child_count
+        location_label = (
+            (dup["location_detail"] or "").strip()
+            or LOCATION_BY_ID[dup["location_id"]]["name"]
+        )
+        reason = (payload.note or "").strip() or f"manually merged issue #{duplicate_id}"
+        merge_note = _merge_history_note(
+            dup["reporter_name"], location_label, reason, total_reports
+        )
+        conn.execute(
+            "UPDATE issues SET updated_at = ? WHERE id = ?",
+            (now_iso, canonical_id),
+        )
+        conn.execute(
+            "INSERT INTO issue_history (issue_id, status, note, by_user_id, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (canonical_id, canonical["status"], merge_note, admin_id, now_iso),
+        )
+
+    return get_issue(conn, canonical_id, admin_id, now=reference)
 
 
 # ------------------------------------------------------------------- update
@@ -600,7 +856,7 @@ def verify_issue(
 # -------------------------------------------------------------------- staff
 def list_staff(conn: sqlite3.Connection) -> StaffListResponse:
     rows = conn.execute(
-        "SELECT id, name, email, role, department FROM users"
+        "SELECT id, name, email, role, department, campus_id FROM users"
         " WHERE role = 'staff' ORDER BY id ASC"
     ).fetchall()
     return StaffListResponse(
@@ -611,6 +867,7 @@ def list_staff(conn: sqlite3.Connection) -> StaffListResponse:
                 email=row["email"],
                 role=Role(row["role"]),
                 department=row["department"] or "",
+                campus_id=row["campus_id"] or "",
             )
             for row in rows
         ]

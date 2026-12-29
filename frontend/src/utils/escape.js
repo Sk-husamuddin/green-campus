@@ -6,6 +6,15 @@
 // dynamic string rendered as HTML passes through escapeHtml() here.
 // ==================================================================
 import { ICONS } from '../ui/icons.js';
+import {
+  categoryLabel,
+  departmentLabel as translateDepartmentLabel,
+  getLocale,
+  priorityLabel,
+  roleLabel,
+  statusLabel,
+  t,
+} from '../i18n/index.js';
 
 const HTML_ESCAPES = {
   '&': '&amp;',
@@ -23,47 +32,91 @@ export function escapeHtml(value) {
 export const escapeAttr = escapeHtml;
 
 // ------------------------------------------------------------- enums
+// These maps are live views over the i18n dictionaries, so every
+// `LABELS[id]` read returns the label for the currently selected language.
+// The underlying API enum values (e.g. `water`, `in_progress`) never change.
 export const ROLE_LABELS = Object.freeze({
-  student: 'Student',
-  faculty: 'Faculty',
-  admin: 'Admin',
-  staff: 'Staff',
+  get student() {
+    return roleLabel('student');
+  },
+  get faculty() {
+    return roleLabel('faculty');
+  },
+  get admin() {
+    return roleLabel('admin');
+  },
+  get staff() {
+    return roleLabel('staff');
+  },
 });
 
 export const DEPARTMENT_LABELS = Object.freeze({
-  water: 'Water',
-  electricity: 'Electricity',
-  waste: 'Waste',
-  green_space: 'Green Space',
-  other: 'General',
+  get water() {
+    return translateDepartmentLabel('water');
+  },
+  get electricity() {
+    return translateDepartmentLabel('electricity');
+  },
+  get waste() {
+    return translateDepartmentLabel('waste');
+  },
+  get green_space() {
+    return translateDepartmentLabel('green_space');
+  },
+  get other() {
+    return translateDepartmentLabel('other');
+  },
 });
 
 export function departmentLabel(value) {
   const key = String(value ?? '').trim();
   if (!key) return '';
-  if (DEPARTMENT_LABELS[key]) return DEPARTMENT_LABELS[key];
-  return key.replace(/_/g, ' ');
+  return translateDepartmentLabel(key);
 }
 
 export const CATEGORY_LABELS = Object.freeze({
-  water: 'Water',
-  electricity: 'Electricity',
-  waste: 'Waste',
-  green_space: 'Green Space',
-  other: 'Other',
+  get water() {
+    return categoryLabel('water');
+  },
+  get electricity() {
+    return categoryLabel('electricity');
+  },
+  get waste() {
+    return categoryLabel('waste');
+  },
+  get green_space() {
+    return categoryLabel('green_space');
+  },
+  get other() {
+    return categoryLabel('other');
+  },
 });
 
 export const STATUS_LABELS = Object.freeze({
-  pending: 'Pending',
-  in_progress: 'In Progress',
-  awaiting_verification: 'Awaiting Verification',
-  resolved: 'Resolved',
+  get pending() {
+    return statusLabel('pending');
+  },
+  get in_progress() {
+    return statusLabel('in_progress');
+  },
+  get awaiting_verification() {
+    return statusLabel('awaiting_verification');
+  },
+  get resolved() {
+    return statusLabel('resolved');
+  },
 });
 
 export const PRIORITY_LABELS = Object.freeze({
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
+  get low() {
+    return priorityLabel('low');
+  },
+  get medium() {
+    return priorityLabel('medium');
+  },
+  get high() {
+    return priorityLabel('high');
+  },
 });
 
 const STATUS_KEYS = new Set([
@@ -119,7 +172,7 @@ export function priorityBadge(priority, label) {
   return `<span class="gc-badge gc-badge--priority gc-badge--priority-${key}">${escapeHtml(text)}</span>`;
 }
 
-export function overdueBadge(label = 'Overdue') {
+export function overdueBadge(label = t('common.overdue')) {
   const text = String(label ?? '').trim();
   if (!text) return '';
   return `<span class="gc-badge gc-badge--overdue">${escapeHtml(text)}</span>`;
@@ -135,28 +188,36 @@ export function parseDate(value) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-const DATE_FORMATTER = new Intl.DateTimeFormat('en', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-});
+// Formatters are cached per locale (en-IN / te-IN / hi-IN) and rebuilt when
+// the UI language changes.
+const DATE_FORMATTER_CACHE = new Map();
+const DATETIME_FORMATTER_CACHE = new Map();
 
-const DATETIME_FORMATTER = new Intl.DateTimeFormat('en', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: 'numeric',
-  minute: '2-digit',
-});
+function localeFormatter(cache, kind) {
+  const locale = getLocale();
+  let formatter = cache.get(locale);
+  if (formatter) return formatter;
+  const options =
+    kind === 'datetime'
+      ? { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }
+      : { day: 'numeric', month: 'short', year: 'numeric' };
+  try {
+    formatter = new Intl.DateTimeFormat(locale, options);
+  } catch {
+    formatter = new Intl.DateTimeFormat('en-IN', options);
+  }
+  cache.set(locale, formatter);
+  return formatter;
+}
 
 export function formatDate(value, fallback = '—') {
   const date = parseDate(value);
-  return date ? DATE_FORMATTER.format(date) : fallback;
+  return date ? localeFormatter(DATE_FORMATTER_CACHE, 'date').format(date) : fallback;
 }
 
 export function formatDateTime(value, fallback = '—') {
   const date = parseDate(value);
-  return date ? DATETIME_FORMATTER.format(date) : fallback;
+  return date ? localeFormatter(DATETIME_FORMATTER_CACHE, 'datetime').format(date) : fallback;
 }
 
 export function formatRelativeTime(value, now = Date.now(), fallback = '—') {
@@ -167,12 +228,18 @@ export function formatRelativeTime(value, now = Date.now(), fallback = '—') {
   const future = diffMs < 0;
   const absMs = Math.abs(diffMs);
   const minutes = Math.floor(absMs / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ${future ? 'from now' : 'ago'}`;
+  if (minutes < 1) return t('common.justNow');
+  if (minutes < 60) {
+    return t(future ? 'common.minutesFromNow' : 'common.minutesAgo', { count: minutes });
+  }
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ${future ? 'from now' : 'ago'}`;
+  if (hours < 24) {
+    return t(future ? 'common.hoursFromNow' : 'common.hoursAgo', { count: hours });
+  }
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ${future ? 'from now' : 'ago'}`;
+  if (days < 7) {
+    return t(future ? 'common.daysFromNow' : 'common.daysAgo', { count: days });
+  }
   return formatDate(date, fallback);
 }
 
@@ -186,18 +253,20 @@ export function formatHours(hours, fallback = '—') {
 }
 
 // ----------------------------------------------- inline error / notice
-const DEFAULT_ERROR = Object.freeze({
-  error: 'error',
-  detail: 'Something went wrong. Please try again.',
-});
+function defaultError() {
+  return {
+    error: 'error',
+    detail: t('common.genericError'),
+  };
+}
 
 /**
  * Normalize an ApiError, contract envelope ({error, detail}) or plain string
  * into an escaped-ready { error, detail } pair.
  */
-export function toErrorEnvelope(input, fallback = DEFAULT_ERROR) {
+export function toErrorEnvelope(input, fallback = null) {
   if (input === null || input === undefined || input === '') return null;
-  const base = { ...DEFAULT_ERROR, ...(fallback || {}) };
+  const base = { ...defaultError(), ...(fallback || {}) };
   if (typeof input === 'string') {
     return { error: base.error, detail: input };
   }
@@ -306,7 +375,7 @@ export function showToast(message, { type = 'info', duration = 3800, title = '' 
   const closeBtn = document.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'gc-toast__close';
-  closeBtn.setAttribute('aria-label', 'Dismiss notification');
+  closeBtn.setAttribute('aria-label', t('common.dismissNotification'));
   closeBtn.innerHTML = ICONS.close; // static, trusted SVG
 
   toast.append(icon, body, closeBtn);

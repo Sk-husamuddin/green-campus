@@ -45,16 +45,20 @@ def _register(
     name: str = "Extra User",
     email: str = "extra.user@example.com",
     role: str = "student",
+    campus_id: str | None = None,
 ) -> dict:
-    response = client.post(
-        "/api/auth/register",
-        json={
-            "name": name,
-            "email": email,
-            "password": "Password@123",
-            "role": role,
-        },
-    )
+    if campus_id is None and role in ("student", "faculty"):
+        local = email.split("@")[0].replace(".", "").upper()
+        campus_id = ("C" + local)[:24]
+    payload = {
+        "name": name,
+        "email": email,
+        "password": "Password@123",
+        "role": role,
+    }
+    if campus_id is not None:
+        payload["campus_id"] = campus_id
+    response = client.post("/api/auth/register", json=payload)
     assert response.status_code == 201, response.text
     return response.json()
 

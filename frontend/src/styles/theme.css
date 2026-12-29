@@ -145,9 +145,9 @@
   --space-section: 32px;
   --page-margin: 14px;
 
-  /* Typography */
-  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  --font-display: Georgia, "Iowan Old Style", "Times New Roman", serif;
+  /* Typography — offline system stack with Indic fallbacks (no font CDN). */
+  --font-sans: Inter, "Segoe UI", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari", "Kohinoor Telugu", "Kohinoor Devanagari", system-ui, sans-serif;
+  --font-display: Georgia, "Iowan Old Style", "Times New Roman", "Nirmala UI", "Noto Sans Telugu", "Noto Sans Devanagari", serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
 
   /* Matte elevation (no glow, no blur) */
@@ -784,6 +784,156 @@ h4 {
     bottom: calc(var(--mobile-bar-height) + 12px + env(safe-area-inset-bottom, 0px));
     width: auto;
     align-items: stretch;
+  }
+}
+
+/* ==================================================================
+   Language switcher (Paper & Pine 3-pill toggle: EN | తెలుగు | हिन्दी)
+   ================================================================== */
+.lang-switcher {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  box-sizing: border-box;
+}
+
+.lang-pill {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  margin: 0;
+  padding: 5px 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--motion-state), color var(--motion-state),
+    border-color var(--motion-state);
+}
+
+.lang-pill:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+/* Deep-pine variant: sidebar footer + More sheet */
+.lang-switcher--pine {
+  background: rgba(232, 236, 233, 0.06);
+  border-color: var(--pine-border);
+}
+
+.lang-switcher--pine .lang-pill {
+  color: #E8ECE9;
+}
+
+.lang-switcher--pine .lang-pill:hover {
+  background: rgba(232, 236, 233, 0.10);
+  color: #FFFFFF;
+}
+
+.lang-switcher--pine .lang-pill.is-active,
+.lang-switcher--pine .lang-pill[aria-pressed="true"] {
+  background: #35594A; /* soft sage / moss highlight on deep pine */
+  border-color: rgba(232, 236, 233, 0.34);
+  color: #FFFFFF;
+  box-shadow: inset 0 1px 0 rgba(232, 236, 233, 0.10);
+}
+
+/* Paper variant: Auth card header */
+.lang-switcher--paper {
+  width: auto;
+  background: var(--surface-muted);
+  border-color: var(--border-hairline);
+}
+
+.lang-switcher--paper .lang-pill {
+  padding: 4px 9px;
+  color: var(--ink-secondary);
+}
+
+.lang-switcher--paper .lang-pill:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.lang-switcher--paper .lang-pill.is-active,
+.lang-switcher--paper .lang-pill[aria-pressed="true"] {
+  background: var(--surface-card);
+  border-color: var(--border-strong);
+  color: var(--ink);
+  box-shadow: var(--shadow-pill);
+}
+
+/* ==================================================================
+   Indic typography polish (Telugu / Hindi)
+   Comfortable line-height so ottulu/vattulu and matras never clip inside
+   pills, tabs, buttons, badges or table headers at 1280px and 390px.
+   ================================================================== */
+html[lang="te"] body,
+html[lang="hi"] body {
+  line-height: 1.55;
+}
+
+html[lang="te"] :is(button, input, select, textarea, label, legend, th, td, .gc-btn, .gc-badge, .gc-field__label, .gc-field__hint, .gc-field__error, .metric-chip, .estimated-badge, .sdg-chip, .lang-pill, .shell-user__name, .shell-more__user),
+html[lang="hi"] :is(button, input, select, textarea, label, legend, th, td, .gc-btn, .gc-badge, .gc-field__label, .gc-field__hint, .gc-field__error, .metric-chip, .estimated-badge, .sdg-chip, .lang-pill, .shell-user__name, .shell-more__user) {
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+
+/* Headings: shorter than body rhythm but tall enough for ascenders/descenders. */
+html[lang="te"] :is(.page-heading, .page-title, .auth-title, .dash-card__title, .issue-drawer__title, .verify-queue__title, .state-card h2, .task-card__title, .suggestion-card__title, .app-modal__title, .card-title, .dash-empty__text h2),
+html[lang="hi"] :is(.page-heading, .page-title, .auth-title, .dash-card__title, .issue-drawer__title, .verify-queue__title, .state-card h2, .task-card__title, .suggestion-card__title, .app-modal__title, .card-title, .dash-empty__text h2) {
+  line-height: 1.4;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Buttons, badges, pills, tabs, chips, table headers: wrap cleanly instead of
+   clipping or overflowing narrow cards. */
+html[lang="te"] :is(.gc-btn, .gc-badge, .auth-tab, .auth-role, .auth-chip, .auth-chip--staff, .filter-pill, .filter-check, .tasks-tab, .tasks-tab__label, .stepper__label, .shell-nav-btn, .shell-sound-btn, .shell-logout-btn, .shell-auth-link, .shell-more__link, .shell-more__eyebrow, .shell-brand__sub, .shell-nav__label, .verify-card__open, .verify-card__toggle, .verify-card__title, .manage-saved-badge, .estimated-badge, .metric-chip, .sdg-chip, .gc-toast__title, .gc-toast__msg, .gc-inline-error, .gc-inline-notice, .manage-table th, .manage-table td, .page-eyebrow, .filter-field__label, .dash-card__subtitle, .card-group, .card-row-label, .task-required, .verify-optional, .report-optional),
+html[lang="hi"] :is(.gc-btn, .gc-badge, .auth-tab, .auth-role, .auth-chip, .auth-chip--staff, .filter-pill, .filter-check, .tasks-tab, .tasks-tab__label, .stepper__label, .shell-nav-btn, .shell-sound-btn, .shell-logout-btn, .shell-auth-link, .shell-more__link, .shell-more__eyebrow, .shell-brand__sub, .shell-nav__label, .verify-card__open, .verify-card__toggle, .verify-card__title, .manage-saved-badge, .estimated-badge, .metric-chip, .sdg-chip, .gc-toast__title, .gc-toast__msg, .gc-inline-error, .gc-inline-notice, .manage-table th, .manage-table td, .page-eyebrow, .filter-field__label, .dash-card__subtitle, .card-group, .card-row-label, .task-required, .verify-optional, .report-optional) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  text-transform: none;
+  letter-spacing: 0.01em;
+}
+
+html[lang="te"] .gc-badge,
+html[lang="hi"] .gc-badge {
+  text-align: center;
+  justify-content: center;
+}
+
+/* Body copy: keep words whole when they fit; break only overly long tokens. */
+html[lang="te"] :is(p, li, dd, dt, .page-lede, .suggestion-card__text, .card-row-text, .verify-note-text, .task-card__desc, .issue-card__desc, .issue-detail__desc, .gc-inline-notice__text),
+html[lang="hi"] :is(p, li, dd, dt, .page-lede, .suggestion-card__text, .card-row-text, .verify-note-text, .task-card__desc, .issue-card__desc, .issue-detail__desc, .gc-inline-notice__text) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 720px) {
+  html[lang="te"] .shell-bar__item,
+  html[lang="hi"] .shell-bar__item {
+    font-size: 10px;
+    line-height: 1.35;
+    white-space: normal;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    letter-spacing: 0;
   }
 }
 

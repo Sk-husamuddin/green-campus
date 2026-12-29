@@ -41,6 +41,8 @@ TOTALS_KEYS = {
     "awaiting_verification",
     "resolved",
     "overdue",
+    "duplicate_reports_merged",
+    "total_submissions",
 }
 CATEGORY_KEYS = {
     "category",
@@ -121,6 +123,8 @@ def test_empty_database_is_zero_filled_without_division_error(
         "awaiting_verification": 0,
         "resolved": 0,
         "overdue": 0,
+        "duplicate_reports_merged": 0,
+        "total_submissions": 0,
     }
     assert body["resolution_rate"] == 0.0
     assert body["avg_resolution_hours"] is None

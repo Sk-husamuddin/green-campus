@@ -14,7 +14,8 @@
       "email": "student@greencampus.edu",
       "password": "Student@123",
       "role": "student",
-      "department": ""
+      "department": "",
+      "campus_id": "22CS1042"
     },
     {
       "key": "faculty",
@@ -22,7 +23,8 @@
       "email": "faculty@greencampus.edu",
       "password": "Faculty@123",
       "role": "faculty",
-      "department": ""
+      "department": "",
+      "campus_id": "FAC-CSE-018"
     },
     {
       "key": "water_staff",

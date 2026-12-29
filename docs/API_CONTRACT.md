@@ -20,7 +20,8 @@ SDGs: water [6,12], electricity [7,13], waste [11,12], green_space [11,13], othe
    awaiting_verification (409 conflict).
 
 ## Objects
-User: {id, name, email, role, department}   (department is "" for non-staff)
+User: {id, name, email, role, department, campus_id}
+ (department is "" for non-staff; campus_id is "" when not provided / non-student/faculty)
 Issue: {id, title, description, category, priority, status, location_id, location_name,
  location_detail, sdgs[], reporter:{id,name,role}, support_count, supported_by_me,
  has_photo, assigned_to:{id,name,department}|null, resolution_note,
@@ -33,12 +34,24 @@ overdue = unresolved (status != resolved) and older than high 24h / medium 72h /
 ## Endpoints (auth required unless marked public)
 GET /health (public) -> {status:"ok"}
 GET /meta (public) -> {categories:[{id,label,sdgs}], statuses:[{id,label}],
- priorities[], locations:[{id,name,row,col}]}
-POST /auth/register (public) {name,email,password,role,admin_code?} -> 201 {token,user}
+ priorities[], locations:[{id,name,row,col}], allowed_email_domains:string[]}
+POST /auth/register (public)
+ {name,email,password,role,admin_code?,department?,campus_id?} -> 201 {token,user}
  admin or staff role requires admin_code matching server ADMIN_CODE (fail closed -> 403)
+ student/faculty require campus_id (4-24 chars, ^[A-Z0-9][A-Z0-9/-]{3,23}$,
+ trimmed + uppercase-normalized; duplicate non-empty campus_id -> 409 conflict).
+ If server ALLOWED_EMAIL_DOMAINS is non-empty, registration email domain must exactly
+ match one listed domain, else 422 "Use an official college email address (<allowed domains>)".
+ Login is not domain-gated (legacy/seeded accounts still work).
 POST /auth/login (public) {email,password} -> {token,user}
+POST /auth/forgot-password (public) {email}
+ -> {message, expires_in_minutes, preview_code|null, delivery:"smtp"|"demo_preview"|"suppressed"}
+ Issues a hashed 6-digit code (10 min expiry, single-use, invalidated after 5 wrong tries).
+ Generic message always; preview_code only when SMTP is unset, DEMO_RESET_PREVIEW=true, and role!=admin.
+POST /auth/reset-password (public) {email, code (6 digits), new_password (8-128 non-blank)}
+ -> {message} (400 on invalid/expired/exhausted code; rotates password hash and invalidates old tokens)
 GET /auth/me -> User
-GET /staff (admin) -> {items:[{id,name,email,role,department}]}
+GET /staff (admin) -> {items:[{id,name,email,role,department,campus_id}]}
 POST /issues/analyze {title,description,location_id}
  -> {category, priority, sdgs[], reason, source:"ai"|"rules",
      similar:[{id,title,status,support_count,location_name}]}  (max 3, unresolved)
@@ -90,8 +103,8 @@ girls_hostel 1,2; sports_ground 1,3; parking 2,0; garden 2,1
 
 ## Demo accounts
 admin@greencampus.edu / Admin@123
-student@greencampus.edu / Student@123
-faculty@greencampus.edu / Faculty@123
+student@greencampus.edu / Student@123  (campus_id 22CS1042)
+faculty@greencampus.edu / Faculty@123  (campus_id FAC-CSE-018)
 water.staff@greencampus.edu / Staff@123  (Ravi Kumar, water)
 electricity.staff@greencampus.edu / Staff@123  (Suresh Reddy, electricity)
 waste.staff@greencampus.edu / Staff@123  (Kavitha Devi, waste)

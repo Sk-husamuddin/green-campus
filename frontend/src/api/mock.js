@@ -6,7 +6,7 @@
 // ==================================================================
 import { ApiError } from './errors.js';
 
-const STORAGE_KEY = 'greencampus_mock_db_v2';
+const STORAGE_KEY = 'greencampus_mock_db_v3';
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -41,7 +41,10 @@ export const META = Object.freeze({
     { id: 'parking', name: 'Parking', row: 2, col: 0 },
     { id: 'garden', name: 'Garden', row: 2, col: 1 },
   ],
+  allowed_email_domains: ['greencampus.edu'],
 });
+
+const CAMPUS_ID_RE = /^[A-Z0-9][A-Z0-9/-]{3,23}$/;
 
 const SDGS_BY_CATEGORY = {
   water: [6, 12],
@@ -73,8 +76,8 @@ const IMPACT_ASSUMPTIONS = [
 // ------------------------------------------------------------ seed data
 const SEED_USERS = [
   { id: 1, key: 'admin', name: 'Aarav Sharma', email: 'admin@greencampus.edu', password: 'Admin@123', role: 'admin', department: '' },
-  { id: 2, key: 'student', name: 'Priya Nair', email: 'student@greencampus.edu', password: 'Student@123', role: 'student', department: '' },
-  { id: 3, key: 'faculty', name: 'Dr. Meera Iyer', email: 'faculty@greencampus.edu', password: 'Faculty@123', role: 'faculty', department: '' },
+  { id: 2, key: 'student', name: 'Priya Nair', email: 'student@greencampus.edu', password: 'Student@123', role: 'student', department: '', campus_id: '22CS1042' },
+  { id: 3, key: 'faculty', name: 'Dr. Meera Iyer', email: 'faculty@greencampus.edu', password: 'Faculty@123', role: 'faculty', department: '', campus_id: 'FAC-CSE-018' },
   { id: 4, key: 'water_staff', name: 'Ravi Kumar', email: 'water.staff@greencampus.edu', password: 'Staff@123', role: 'staff', department: 'water' },
   { id: 5, key: 'electricity_staff', name: 'Suresh Reddy', email: 'electricity.staff@greencampus.edu', password: 'Staff@123', role: 'staff', department: 'electricity' },
   { id: 6, key: 'waste_staff', name: 'Kavitha Devi', email: 'waste.staff@greencampus.edu', password: 'Staff@123', role: 'staff', department: 'waste' },
@@ -922,7 +925,7 @@ function buildSeedDb(epoch = 1, nowMs = Date.now()) {
   });
 
   return {
-    version: 2,
+    version: 3,
     token_epoch: epoch,
     next_user_id: Math.max(...users.map((u) => u.id)) + 1,
     next_issue_id: Math.max(...issues.map((i) => i.id)) + 1,
@@ -935,7 +938,7 @@ function isValidDb(db) {
   return Boolean(
     db &&
       typeof db === 'object' &&
-      db.version === 2 &&
+      db.version === 3 &&
       Array.isArray(db.users) &&
       Array.isArray(db.issues) &&
       typeof db.token_epoch === 'number'
@@ -979,6 +982,7 @@ function publicUser(user) {
     email: user.email,
     role: user.role,
     department: user.department || '',
+    campus_id: user.campus_id || '',
   };
 }
 
@@ -1029,6 +1033,7 @@ function serializeIssue(db, issue, viewerId) {
   const verifier = issue.verified_by_id
     ? db.users.find((u) => u.id === issue.verified_by_id)
     : null;
+  const dupCount = db.issues.filter((item) => item.duplicate_of_id === issue.id).length;
   return {
     id: issue.id,
     title: issue.title,
@@ -1046,6 +1051,8 @@ function serializeIssue(db, issue, viewerId) {
     support_count: issue.support_user_ids.length,
     supported_by_me: viewerId !== null && viewerId !== undefined && issue.support_user_ids.includes(viewerId),
     has_photo: Boolean(issue.photo),
+    report_count: 1 + dupCount,
+    duplicate_reports_count: dupCount,
     assigned_to: assignee
       ? { id: assignee.id, name: assignee.name, department: assignee.department || '' }
       : null,
@@ -1060,7 +1067,23 @@ function serializeIssue(db, issue, viewerId) {
   };
 }
 
-function serializeDetail(db, issue, viewerId) {
+function serializeDetail(db, issue, viewerId, { mergedDuplicate = false } = {}) {
+  const duplicateReports = db.issues
+    .filter((item) => item.duplicate_of_id === issue.id)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id)
+    .map((item) => {
+      const rep = db.users.find((u) => u.id === item.reporter_id);
+      return {
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        location_detail: item.location_detail || '',
+        reporter_name: rep ? rep.name : 'Unknown',
+        reporter_role: rep ? rep.role : 'student',
+        has_photo: Boolean(item.photo),
+        created_at: item.created_at,
+      };
+    });
   return {
     ...serializeIssue(db, issue, viewerId),
     photo: issue.photo ?? null,
@@ -1071,6 +1094,8 @@ function serializeDetail(db, issue, viewerId) {
       by_name: entry.by_name,
       at: entry.at,
     })),
+    duplicate_reports: duplicateReports,
+    merged_duplicate: mergedDuplicate,
   };
 }
 
@@ -1194,9 +1219,43 @@ export function register(payload = {}) {
   const password = validateString(payload.password, 'password', { min: 8, max: 128, trim: false });
   const role = validateEnum(payload.role, 'role', ROLE_IDS);
 
+  const allowedDomains = META.allowed_email_domains || [];
+  if (allowedDomains.length) {
+    const domain = email.split('@').pop().toLowerCase();
+    if (!allowedDomains.includes(domain)) {
+      fail(
+        422,
+        'validation_error',
+        `Use an official college email address (${allowedDomains.join(', ')})`
+      );
+    }
+  }
+
+  let campusId = '';
+  if (payload.campus_id !== undefined && payload.campus_id !== null) {
+    campusId = String(payload.campus_id).trim().toUpperCase();
+  }
+  if (role === 'student' || role === 'faculty') {
+    if (!campusId) invalid('campus_id', `campus_id is required when role is ${role}`);
+  }
+  if (campusId && !CAMPUS_ID_RE.test(campusId)) {
+    invalid('campus_id', 'campus_id must be 4-24 characters using letters, numbers, / or -');
+  }
+  if (campusId && db.users.some((user) => (user.campus_id || '') === campusId)) {
+    fail(409, 'conflict', 'This Roll Number / College ID is already registered');
+  }
+
   if (role === 'admin' || role === 'staff') {
     const adminCode = typeof payload.admin_code === 'string' ? payload.admin_code.trim() : '';
     if (!adminCode) invalid('admin_code', `admin_code is required when role is ${role}`);
+  }
+
+  let department = '';
+  if (role === 'staff') {
+    if (payload.department === null || payload.department === undefined || payload.department === '') {
+      invalid('department', 'department is required when role is staff');
+    }
+    department = validateEnum(payload.department, 'department', CATEGORY_IDS);
   }
 
   if (db.users.some((user) => user.email === email)) {
@@ -1209,7 +1268,8 @@ export function register(payload = {}) {
     email,
     password,
     role,
-    department: '',
+    department,
+    campus_id: campusId,
   };
   db.next_user_id += 1;
   db.users.push(user);
@@ -1231,6 +1291,95 @@ export function login(payload = {}) {
   return { token: makeToken(db, user), user: publicUser(user) };
 }
 
+const RESET_TTL_MINUTES = 10;
+const RESET_MAX_ATTEMPTS = 5;
+const FORGOT_MSG = 'If an account exists for that email, a 6-digit reset code has been issued.';
+
+export function forgotPassword(payload = {}) {
+  const db = loadDb();
+  const email = validateEmail(payload.email);
+  const user = db.users.find((item) => item.email === email);
+  if (!user) {
+    return {
+      message: FORGOT_MSG,
+      expires_in_minutes: RESET_TTL_MINUTES,
+      preview_code: null,
+      delivery: 'suppressed',
+    };
+  }
+  const code = String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0');
+  if (!Array.isArray(db.password_resets)) db.password_resets = [];
+  const now = Date.now();
+  for (const row of db.password_resets) {
+    if (row.user_id === user.id && !row.used_at) row.used_at = iso(now);
+  }
+  db.password_resets.push({
+    user_id: user.id,
+    code,
+    expires_at: now + RESET_TTL_MINUTES * 60 * 1000,
+    attempts: 0,
+    used_at: null,
+  });
+  saveDb(db);
+  if (user.role === 'admin') {
+    return {
+      message: FORGOT_MSG,
+      expires_in_minutes: RESET_TTL_MINUTES,
+      preview_code: null,
+      delivery: 'suppressed',
+    };
+  }
+  return {
+    message: FORGOT_MSG,
+    expires_in_minutes: RESET_TTL_MINUTES,
+    preview_code: code,
+    delivery: 'demo_preview',
+  };
+}
+
+export function resetPassword(payload = {}) {
+  const db = loadDb();
+  const email = validateEmail(payload.email);
+  const code = typeof payload.code === 'string' ? payload.code.trim() : '';
+  if (!/^\d{6}$/.test(code)) {
+    invalid('code', 'String should match pattern ^\\d{6}$');
+  }
+  const newPassword = validateString(payload.new_password, 'new_password', {
+    min: 8,
+    max: 128,
+    trim: false,
+  });
+  if (!newPassword.trim()) {
+    invalid('new_password', 'password cannot be only spaces');
+  }
+  const user = db.users.find((item) => item.email === email);
+  const list = Array.isArray(db.password_resets) ? db.password_resets : [];
+  const entry = user
+    ? [...list].reverse().find((row) => row.user_id === user.id && !row.used_at)
+    : null;
+  const now = Date.now();
+  if (!user || !entry || entry.attempts >= RESET_MAX_ATTEMPTS || now > entry.expires_at) {
+    if (entry && !entry.used_at) {
+      entry.used_at = iso(now);
+      saveDb(db);
+    }
+    fail(400, 'bad_request', 'Invalid or expired reset code');
+  }
+  if (entry.code !== code) {
+    entry.attempts += 1;
+    if (entry.attempts >= RESET_MAX_ATTEMPTS) entry.used_at = iso(now);
+    saveDb(db);
+    fail(400, 'bad_request', 'Invalid or expired reset code');
+  }
+  user.password = newPassword;
+  db.token_epoch = (db.token_epoch || 1) + 1;
+  for (const row of list) {
+    if (row.user_id === user.id && !row.used_at) row.used_at = iso(now);
+  }
+  saveDb(db);
+  return { message: 'Password updated. Please sign in with your new password.' };
+}
+
 export function getMe(token) {
   const db = loadDb();
   const user = resolveUser(db, token);
@@ -1249,7 +1398,7 @@ export function analyzeIssue(token, payload = {}) {
   const sdgs = [...SDGS_BY_CATEGORY[category]];
 
   const similar = db.issues
-    .filter((issue) => issue.status !== 'resolved' && issue.category === category)
+    .filter((issue) => !issue.duplicate_of_id && issue.status !== 'resolved' && issue.category === category)
     .sort((a, b) => {
       if (b.support_user_ids.length !== a.support_user_ids.length) {
         return b.support_user_ids.length - a.support_user_ids.length;
@@ -1363,10 +1512,17 @@ export function listIssues(token, params = {}) {
 
   const needle = q.toLowerCase();
   let items = db.issues.filter((issue) => {
+    if (issue.duplicate_of_id) return false;
     if (category && issue.category !== category) return false;
     if (locationId && issue.location_id !== locationId) return false;
     if (status && issue.status !== status) return false;
-    if (mine && issue.reporter_id !== user.id) return false;
+    if (
+      mine &&
+      issue.reporter_id !== user.id &&
+      !db.issues.some((d) => d.duplicate_of_id === issue.id && d.reporter_id === user.id)
+    ) {
+      return false;
+    }
     if (assignedToMe && issue.assigned_to_id !== user.id) return false;
     if (needle) {
       const haystack = `${issue.title} ${issue.description} ${issue.location_detail || ''}`.toLowerCase();
@@ -1397,8 +1553,9 @@ export function listIssues(token, params = {}) {
 export function getIssue(token, id) {
   const db = loadDb();
   const user = resolveUser(db, token);
-  const issue = findIssue(db, id);
-  return serializeDetail(db, issue, user.id);
+  const raw = findIssue(db, id);
+  const canonical = raw.duplicate_of_id ? findIssue(db, raw.duplicate_of_id) : raw;
+  return serializeDetail(db, canonical, user.id);
 }
 
 export function updateIssue(token, id, patch = {}) {
@@ -1615,6 +1772,8 @@ export function getAnalyticsSummary() {
     awaiting_verification: 0,
     resolved: 0,
     overdue: 0,
+    duplicate_reports_merged: 0,
+    total_submissions: 0,
   };
   const categoryCounts = {};
   for (const category of CATEGORY_IDS) {
@@ -1651,6 +1810,10 @@ export function getAnalyticsSummary() {
   const resolvedByCategory = Object.fromEntries(CATEGORY_IDS.map((c) => [c, 0]));
 
   for (const issue of db.issues) {
+    if (issue.duplicate_of_id) {
+      totals.duplicate_reports_merged += 1;
+      continue;
+    }
     totals.total += 1;
     totals[issue.status] += 1;
     if (isOverdue(issue, nowMs)) totals.overdue += 1;
@@ -1681,6 +1844,7 @@ export function getAnalyticsSummary() {
     if (issue.status === 'resolved') resolvedByCategory[issue.category] += 1;
   }
 
+  totals.total_submissions = totals.total + totals.duplicate_reports_merged;
   const resolutionRate = totals.total ? Math.round((totals.resolved / totals.total) * 1000) / 10 : 0;
   const avgResolutionHours = resolutionHours.length
     ? Math.round((resolutionHours.reduce((sum, value) => sum + value, 0) / resolutionHours.length) * 10) / 10

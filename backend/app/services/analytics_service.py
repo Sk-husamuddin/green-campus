@@ -127,8 +127,14 @@ def summary(
         """
         SELECT status, category, priority, location_id, created_at, resolved_at
         FROM issues
+        WHERE duplicate_of_id IS NULL
         """
     ).fetchall()
+    duplicate_reports_merged = int(
+        conn.execute(
+            "SELECT COUNT(*) AS n FROM issues WHERE duplicate_of_id IS NOT NULL"
+        ).fetchone()["n"]
+    )
 
     # ---------------------------------------------------------------- totals
     pending = 0
@@ -230,6 +236,8 @@ def summary(
         awaiting_verification=awaiting_verification,
         resolved=resolved,
         overdue=overdue,
+        duplicate_reports_merged=duplicate_reports_merged,
+        total_submissions=total + duplicate_reports_merged,
     )
 
     resolution_rate = round(resolved / total * 100, 1) if total else 0.0

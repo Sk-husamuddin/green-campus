@@ -11,125 +11,127 @@
 <body>
   <div class="app gc-app">
     <!-- Desktop floating glass sidebar (rendered by src/ui/navigation.js) -->
-    <aside class="shell-sidebar" id="shell-sidebar" aria-label="Primary navigation"></aside>
+    <aside class="shell-sidebar" id="shell-sidebar" aria-label="Primary navigation" data-i18n-aria="nav.primaryAria"></aside>
 
     <main class="stage" id="stage">
       <!-- Opening Screen: SDG 3D Orbital Globe View -->
-      <section class="view active" id="view-globe" aria-label="SDG Globe Interactive View">
+      <section class="view active" id="view-globe" aria-label="SDG Globe Interactive View" data-i18n-aria="view.globeAria">
         <div class="canvas-container" id="globe-canvas-container"></div>
 
         <header class="hud-top">
-          <h1 class="page-title">How the SDGs Connect Our World</h1>
-          <p class="page-subtitle">Interactive 3D Orbital Model</p>
+          <h1 class="page-title" data-i18n="globe.hudTitle">How the SDGs Connect Our World</h1>
+          <p class="page-subtitle" data-i18n="globe.hudSubtitle">Interactive 3D Orbital Model</p>
         </header>
 
-        <button class="back-btn is-hidden" id="globe-back-btn" type="button" aria-label="Back to full SDG orbits">
+        <button class="back-btn is-hidden" id="globe-back-btn" type="button" aria-label="Back to full SDG orbits" data-i18n-aria="globe.backAria">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6"></path>
           </svg>
-          <span>Back</span>
+          <span data-i18n="globe.back">Back</span>
         </button>
 
         <aside class="side-card" id="globe-card" aria-live="polite"></aside>
 
-        <div class="globe-legend" id="globe-legend" role="group" aria-label="Filter SDGs by pillar">
+        <div class="globe-legend" id="globe-legend" role="group" aria-label="Filter SDGs by pillar" data-i18n-aria="globe.legendAria">
           <button class="legend-item" type="button" data-group="Biosphere" aria-pressed="false">
             <span class="legend-dot" style="background: #2B6B46; color: #2B6B46;"></span>
-            <span>Biosphere</span>
+            <span data-i18n="pillar.Biosphere">Biosphere</span>
           </button>
           <button class="legend-item" type="button" data-group="Society" aria-pressed="false">
             <span class="legend-dot" style="background: #B85A3A; color: #B85A3A;"></span>
-            <span>Society</span>
+            <span data-i18n="pillar.Society">Society</span>
           </button>
           <button class="legend-item" type="button" data-group="Economy" aria-pressed="false">
             <span class="legend-dot" style="background: #A66E18; color: #A66E18;"></span>
-            <span>Economy</span>
+            <span data-i18n="pillar.Economy">Economy</span>
           </button>
           <button class="legend-item" type="button" data-group="Partnership" aria-pressed="false">
             <span class="legend-dot" style="background: #2C5F78; color: #2C5F78;"></span>
-            <span>Partnership</span>
+            <span data-i18n="pillar.Partnership">Partnership</span>
           </button>
         </div>
 
-        <button class="project-btn" id="our-project-btn" type="button">Our Project</button>
+        <button class="project-btn" id="our-project-btn" type="button" data-i18n="globe.ourProject">Our Project</button>
       </section>
 
       <!-- SDG 6 Island Scene View -->
-      <section class="view" id="view-island" aria-label="SDG 6 3D Interactive Scene">
+      <section class="view" id="view-island" aria-label="SDG 6 3D Interactive Scene" data-i18n-aria="view.islandAria">
         <div class="canvas-container" id="island-canvas-container"></div>
 
-        <button class="back-btn" id="island-back-btn" type="button" aria-label="Back to SDG Globe">
+        <button class="back-btn" id="island-back-btn" type="button" aria-label="Back to SDG Globe" data-i18n-aria="globe.sceneBackAria">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6"></path>
           </svg>
-          <span>Back</span>
+          <span data-i18n="globe.back">Back</span>
         </button>
 
         <header class="hud-top">
-          <h1 class="page-title">SDG 6: Clean Water and Sanitation</h1>
+          <h1 class="page-title" data-i18n="island.title">SDG 6: Clean Water and Sanitation</h1>
         </header>
 
         <div class="scene-tooltip" id="island-tooltip" role="dialog" aria-live="polite"></div>
 
         <div class="hud-bottom">
-          <div class="ripple-bar" id="island-ripple-pills" aria-label="Connected SDG impact status"></div>
+          <div class="ripple-bar" id="island-ripple-pills" aria-label="Connected SDG impact status" data-i18n-aria="island.rippleAria"></div>
+          <!-- Caption is controlled by waterScene.js at runtime. -->
           <p class="caption" id="state-caption">Clean water → good health → regular school</p>
           <label class="toggle-pill" for="water-toggle">
             <input class="toggle-input" type="checkbox" id="water-toggle" />
             <span class="toggle-track" aria-hidden="true">
               <span class="toggle-thumb"></span>
             </span>
-            <span class="toggle-label">What if water fails?</span>
+            <span class="toggle-label" data-i18n="island.toggle">What if water fails?</span>
           </label>
         </div>
       </section>
 
       <!-- Scene view for the other 16 goals -->
-      <section class="view" id="view-world" aria-label="SDG 3D Interactive Scene">
+      <section class="view" id="view-world" aria-label="SDG 3D Interactive Scene" data-i18n-aria="view.worldAria">
         <div class="canvas-container" id="world-canvas-container"></div>
 
-        <button class="back-btn" id="world-back-btn" type="button" aria-label="Back to SDG Globe">
+        <button class="back-btn" id="world-back-btn" type="button" aria-label="Back to SDG Globe" data-i18n-aria="globe.sceneBackAria">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 18l-6-6 6-6"></path>
           </svg>
-          <span>Back</span>
+          <span data-i18n="globe.back">Back</span>
         </button>
 
         <header class="hud-top">
+          <!-- Title is filled per-goal by worldScene.js (kept dynamic). -->
           <h1 class="page-title" id="world-title"></h1>
         </header>
 
         <div class="scene-tooltip" id="world-tooltip" role="dialog" aria-live="polite"></div>
 
         <div class="hud-bottom">
-          <div class="ripple-bar" id="world-ripple-pills" aria-label="Connected SDG impact status"></div>
+          <div class="ripple-bar" id="world-ripple-pills" aria-label="Connected SDG impact status" data-i18n-aria="island.rippleAria"></div>
           <p class="caption" id="world-caption"></p>
           <label class="toggle-pill" for="world-toggle">
             <input class="toggle-input" type="checkbox" id="world-toggle" />
             <span class="toggle-track" aria-hidden="true">
               <span class="toggle-thumb"></span>
             </span>
-            <span class="toggle-label">What if basic services fail?</span>
+            <span class="toggle-label" data-i18n="world.toggle">What if basic services fail?</span>
           </label>
         </div>
       </section>
 
       <!-- Shell views (content rendered by src/views/*; each scrolls independently) -->
-      <section class="view shell-view" id="view-dashboard" aria-label="Campus Dashboard" tabindex="-1"></section>
-      <section class="view shell-view" id="view-suggestions" aria-label="Sustainability Suggestions" tabindex="-1"></section>
-      <section class="view shell-view" id="view-report" aria-label="Report an Issue" tabindex="-1"></section>
-      <section class="view shell-view" id="view-issues" aria-label="Campus Issues" tabindex="-1"></section>
-      <section class="view shell-view" id="view-tasks" aria-label="Staff Tasks" tabindex="-1"></section>
-      <section class="view shell-view" id="view-manage" aria-label="Admin Manage" tabindex="-1"></section>
-      <section class="view shell-view" id="view-auth" aria-label="Account access" tabindex="-1"></section>
+      <section class="view shell-view" id="view-dashboard" aria-label="Campus Dashboard" data-i18n-aria="view.dashboardAria" tabindex="-1"></section>
+      <section class="view shell-view" id="view-suggestions" aria-label="Sustainability Suggestions" data-i18n-aria="view.suggestionsAria" tabindex="-1"></section>
+      <section class="view shell-view" id="view-report" aria-label="Report an Issue" data-i18n-aria="view.reportAria" tabindex="-1"></section>
+      <section class="view shell-view" id="view-issues" aria-label="Campus Issues" data-i18n-aria="view.issuesAria" tabindex="-1"></section>
+      <section class="view shell-view" id="view-tasks" aria-label="Staff Tasks" data-i18n-aria="view.tasksAria" tabindex="-1"></section>
+      <section class="view shell-view" id="view-manage" aria-label="Admin Manage" data-i18n-aria="view.manageAria" tabindex="-1"></section>
+      <section class="view shell-view" id="view-auth" aria-label="Account access" data-i18n-aria="view.authAria" tabindex="-1"></section>
     </main>
 
     <!-- Mobile bottom navigation bar (rendered by src/ui/navigation.js) -->
-    <nav class="shell-mobile-bar" id="shell-mobile-bar" aria-label="Mobile primary navigation"></nav>
+    <nav class="shell-mobile-bar" id="shell-mobile-bar" aria-label="Mobile primary navigation" data-i18n-aria="nav.mobilePrimaryAria"></nav>
 
     <!-- Mobile "More" sheet + backdrop -->
     <div class="shell-more-backdrop" id="shell-more-backdrop" hidden></div>
-    <section class="shell-more" id="shell-more" aria-label="More navigation" hidden></section>
+    <section class="shell-more" id="shell-more" aria-label="More navigation" data-i18n-aria="nav.moreAria" hidden></section>
   </div>
 
   <script type="module" src="/src/main.js"></script>

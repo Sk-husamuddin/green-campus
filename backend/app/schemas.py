@@ -20,11 +20,13 @@ from typing import Annotated, Literal
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     EmailStr,
     Field,
     PlainSerializer,
     StringConstraints,
+    field_validator,
     model_validator,
 )
 
@@ -98,11 +100,17 @@ UtcDatetime = Annotated[
 ]
 
 
+def _strip_if_str(value: object) -> object:
+    return value.strip() if isinstance(value, str) else value
+
+
 def _normalize_email(value: str) -> str:
     return value.strip().lower()
 
 
 Email = Annotated[EmailStr, AfterValidator(_normalize_email)]
+NormalizedEmail = Annotated[str, BeforeValidator(_strip_if_str), EmailStr, AfterValidator(_normalize_email)]
+ResetCode = Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^\d{6}$")]
 
 # Create-issue limits (contract: title 5-120, description 10-1000).
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=5, max_length=120)]
@@ -121,6 +129,7 @@ ResolutionNoteText = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=5, max_length=500)
 ]
 
+CAMPUS_ID_RE = re.compile(r"^[A-Z0-9][A-Z0-9/-]{3,23}$")
 PHOTO_MAX_CHARS = 2_000_000
 _PHOTO_PREFIX = re.compile(r"^data:image/(jpeg|png|webp);base64,", re.IGNORECASE)
 
@@ -161,7 +170,25 @@ class RegisterRequest(_Request):
     email: Email
     password: Password
     role: Role
+    department: Category | None = None
     admin_code: AdminCode | None = None
+    campus_id: str | None = None
+
+    @field_validator("campus_id", mode="before")
+    @classmethod
+    def _normalize_campus_id(cls, value: object) -> object:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            return value
+        text = value.strip().upper()
+        if not text:
+            return None
+        if not CAMPUS_ID_RE.fullmatch(text):
+            raise ValueError(
+                "campus_id must be 4-24 characters using letters, numbers, / or -"
+            )
+        return text
 
     @model_validator(mode="after")
     def _require_admin_code(self) -> "RegisterRequest":
@@ -169,12 +196,35 @@ class RegisterRequest(_Request):
             raise ValueError(
                 f"admin_code is required when role is {self.role.value}"
             )
+        if self.role == Role.staff and self.department is None:
+            raise ValueError("department is required when role is staff")
+        if self.role in (Role.student, Role.faculty) and not self.campus_id:
+            raise ValueError(
+                f"campus_id is required when role is {self.role.value}"
+            )
         return self
 
 
 class LoginRequest(_Request):
     email: Email
     password: Annotated[str, StringConstraints(min_length=1, max_length=128)]
+
+
+class ForgotPasswordRequest(_Request):
+    email: NormalizedEmail
+
+
+class ResetPasswordRequest(_Request):
+    email: NormalizedEmail
+    code: ResetCode
+    new_password: Password
+
+    @field_validator("new_password")
+    @classmethod
+    def _reject_blank_only_password(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("password cannot be only spaces")
+        return value
 
 
 class IssueAnalyzeRequest(_Request):
@@ -223,6 +273,11 @@ class VerifyRequest(_Request):
     note: NoteText | None = None
 
 
+class IssueMergeRequest(_Request):
+    duplicate_id: Annotated[int, Field(ge=1)]
+    note: NoteText | None = None
+
+
 class IssueListQuery(BaseModel):
     """Normalized filter object built by the route from validated Query params.
 
@@ -258,6 +313,7 @@ class User(_Response):
     email: EmailStr
     role: Role
     department: str
+    campus_id: str
 
 
 class AuthResponse(_Response):
@@ -293,6 +349,17 @@ class HistoryEntry(_Response):
     at: UtcDatetime
 
 
+class DuplicateReportItem(_Response):
+    id: int
+    title: str
+    description: str
+    location_detail: str
+    reporter_name: str
+    reporter_role: Role
+    has_photo: bool
+    created_at: UtcDatetime
+
+
 class Issue(_Response):
     id: int
     title: str
@@ -308,6 +375,8 @@ class Issue(_Response):
     support_count: int = Field(ge=0)
     supported_by_me: bool
     has_photo: bool
+    report_count: int = Field(default=1, ge=1)
+    duplicate_reports_count: int = Field(default=0, ge=0)
     assigned_to: AssignedStaff | None
     resolution_note: str
     has_resolution_photo: bool
@@ -323,6 +392,8 @@ class IssueDetail(Issue):
     photo: str | None
     resolution_photo: str | None
     history: list[HistoryEntry]
+    duplicate_reports: list[DuplicateReportItem] = Field(default_factory=list)
+    merged_duplicate: bool = False
 
 
 class IssueListResponse(_Response):
@@ -377,6 +448,7 @@ class MetaResponse(_Response):
     statuses: list[StatusMeta]
     priorities: list[PriorityMeta]
     locations: list[LocationMeta]
+    allowed_email_domains: list[str]
 
 
 class Totals(_Response):
@@ -386,6 +458,8 @@ class Totals(_Response):
     awaiting_verification: int
     resolved: int
     overdue: int
+    duplicate_reports_merged: int = 0
+    total_submissions: int = 0
 
 
 class CategoryBreakdown(_Response):
@@ -455,3 +529,14 @@ class SupportResponse(_Response):
 
 class ResetResponse(_Response):
     status: Literal["reset"]
+
+
+class ForgotPasswordResponse(_Response):
+    message: str
+    expires_in_minutes: int
+    preview_code: str | None = None
+    delivery: Literal["smtp", "demo_preview", "suppressed"]
+
+
+class ResetPasswordResponse(_Response):
+    message: str

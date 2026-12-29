@@ -16,6 +16,7 @@ import {
   setInlineError,
   showToast,
 } from '../utils/escape.js';
+import { getSpeechLocale, onLangChange, t } from '../i18n/index.js';
 import {
   formatInt,
   loadMeta,
@@ -31,14 +32,13 @@ const PHOTO_MAX_EDGE = 1024;
 const ALLOWED_PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const VOICE_MAX_CHARS = 1000;
-const VOICE_DEFAULT_LANG = 'en-IN';
 const VOICE_LANGUAGES = new Set(['en-IN', 'te-IN', 'hi-IN']);
-const VOICE_ERROR_MESSAGES = Object.freeze({
-  'not-allowed': 'Microphone permission blocked. Allow mic access in browser settings.',
-  'service-not-allowed': 'Microphone permission blocked. Allow mic access in browser settings.',
-  'audio-capture': 'No microphone detected.',
-  'no-speech': 'No speech heard — tap the mic and try again.',
-  network: 'Speech service needs internet access. You can still type your report.',
+const VOICE_ERROR_KEYS = Object.freeze({
+  'not-allowed': 'report.voicePermission',
+  'service-not-allowed': 'report.voicePermission',
+  'audio-capture': 'report.voiceNoMic',
+  'no-speech': 'report.voiceNoSpeech',
+  network: 'report.voiceNetwork',
 });
 
 const VOICE_LOCATION_GENERIC_WORDS = new Set([
@@ -231,11 +231,18 @@ function normalizeAnalysis(raw) {
   };
 }
 
+// Photo helper errors carry an i18n key so messages always render in the active language.
+function photoError(key) {
+  const err = new Error(key);
+  err.i18nKey = key;
+  return err;
+}
+
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(new Error('Could not read the selected file.'));
+    reader.onerror = () => reject(photoError('photo.errRead'));
     reader.readAsDataURL(file);
   });
 }
@@ -244,7 +251,7 @@ function loadImageElement(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('The selected file is not a valid image.'));
+    img.onerror = () => reject(photoError('photo.errNotImage'));
     img.src = src;
   });
 }
@@ -261,11 +268,11 @@ function encodeCanvasJpeg(canvas, startQuality = 0.9) {
 
 async function resizePhotoToJpeg(file) {
   const sourceUrl = await readFileAsDataUrl(file);
-  if (!sourceUrl) throw new Error('Could not read the selected file.');
+  if (!sourceUrl) throw photoError('photo.errRead');
   const img = await loadImageElement(sourceUrl);
   const naturalWidth = img.naturalWidth || img.width;
   const naturalHeight = img.naturalHeight || img.height;
-  if (!naturalWidth || !naturalHeight) throw new Error('The selected image has invalid dimensions.');
+  if (!naturalWidth || !naturalHeight) throw photoError('photo.errDimensions');
 
   const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(naturalWidth, naturalHeight));
   const width = Math.max(1, Math.round(naturalWidth * scale));
@@ -275,7 +282,7 @@ async function resizePhotoToJpeg(file) {
   canvas.width = width;
   canvas.height = height;
   let ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Image resizing is not supported in this browser.');
+  if (!ctx) throw photoError('photo.errResizeUnsupported');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(img, 0, 0, width, height);
@@ -301,10 +308,10 @@ async function resizePhotoToJpeg(file) {
   }
 
   if (dataUrl.length > PHOTO_MAX_CHARS) {
-    throw new Error('Photo is too large even after compression. Please choose a smaller image.');
+    throw photoError('photo.errTooLarge');
   }
   if (!dataUrl.startsWith('data:image/jpeg;base64,')) {
-    throw new Error('Could not encode the selected photo.');
+    throw photoError('photo.errEncode');
   }
   return dataUrl;
 }
@@ -343,7 +350,8 @@ export function createReportView({ navigate } = {}) {
   // ------------------------------------------------------------ voice
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const speechSupported = typeof SpeechRecognition === 'function';
-  let voiceLang = VOICE_DEFAULT_LANG;
+  // Initial speech language follows the active UI language; switched in place below.
+  let voiceLang = getSpeechLocale();
   let recognition = null;
   let isListening = false;
   let voiceStopping = false;
@@ -352,20 +360,33 @@ export function createReportView({ navigate } = {}) {
   let finalChunks = [];
   let finalizedIndexes = new Set();
   let sessionAddedText = false;
-  let voiceHintText = '';
+  let voiceHintKey = '';
+  let voiceHintVars = null;
   let voiceHintTone = '';
-  let voiceMatchText = '';
+  let voiceMatchName = '';
   let voiceMatchTimer = null;
   let voiceHighlightTimer = null;
+
+  // Materialize a stored error in the active language at render time.
+  function localizeError(err, fallbackKey) {
+    if (!err || typeof err !== 'object') return err;
+    if (err.detailKey) {
+      return { error: err.error, detail: t(err.detailKey, err.vars) };
+    }
+    return {
+      error: err.error,
+      detail: err.detail || t(fallbackKey),
+    };
+  }
 
   // ------------------------------------------------------------ markup
   function headerHtml() {
     return `
       <header class="page-head">
         <div class="page-head__text">
-          <p class="page-eyebrow">Campus reporting</p>
-          <h1 class="page-heading">Report Issue</h1>
-          <p class="page-lede">Spotted a leak, faulty light, or overflowing bin? Report it with a location and optional photo so the campus team can act.</p>
+          <p class="page-eyebrow">${escapeHtml(t('report.eyebrow'))}</p>
+          <h1 class="page-heading">${escapeHtml(t('report.title'))}</h1>
+          <p class="page-lede">${escapeHtml(t('report.lede'))}</p>
         </div>
       </header>
     `;
@@ -377,14 +398,24 @@ export function createReportView({ navigate } = {}) {
     const href = hasId
       ? `#/issues?issue_id=${encodeURIComponent(String(success.id))}`
       : '#/issues';
-    return `<div class="gc-inline-notice report-success" role="status">
-      <span class="gc-inline-notice__icon" aria-hidden="true">${ICONS.check}</span>
+    const isMerged = success.merged_duplicate === true;
+    const successTitle = success.title || t('report.successFallbackTitle');
+    const headingText = isMerged ? t('report.mergedTitle') : t('report.successTitle');
+    const bodyText = isMerged
+      ? t('report.mergedText', {
+          id: hasId ? formatInt(success.id) : '—',
+          count: formatInt(Math.max(2, safeCount(success.report_count) || 2)),
+        })
+      : t('report.successText', { title: successTitle });
+    const noticeIcon = isMerged ? ICONS.info : ICONS.check;
+    return `<div class="gc-inline-notice report-success${isMerged ? ' report-success--merged' : ''}" role="status">
+      <span class="gc-inline-notice__icon" aria-hidden="true">${noticeIcon}</span>
       <div class="report-success__body">
-        <p class="report-success__title">Report submitted</p>
-        <p class="report-success__text">${escapeHtml(success.title || 'Your issue was created.')} was added to the campus issue tracker.</p>
+        <p class="report-success__title">${escapeHtml(headingText)}</p>
+        <p class="report-success__text">${escapeHtml(bodyText)}</p>
         <div class="report-success__actions">
-          <a class="gc-btn gc-btn--primary gc-btn--sm" href="${escapeHtml(href)}"><span>Open ${hasId ? 'issue' : 'Issues'}</span>${ICONS.arrowRight}</a>
-          <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm" data-action="dismiss-success">Report another</button>
+          <a class="gc-btn gc-btn--primary gc-btn--sm" href="${escapeHtml(href)}"><span>${escapeHtml(hasId ? t('report.openIssue') : t('report.openIssues'))}</span>${ICONS.arrowRight}</a>
+          <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm" data-action="dismiss-success">${escapeHtml(t('report.reportAnother'))}</button>
         </div>
       </div>
     </div>`;
@@ -395,10 +426,10 @@ export function createReportView({ navigate } = {}) {
     root.innerHTML = `
       <div class="page report-page">
         ${headerHtml()}
-        <section class="glass-card state-card report-state" aria-label="Loading report form">
+        <section class="glass-card state-card report-state" aria-label="${escapeHtml(t('report.loadingAria'))}">
           <span class="state-card__spinner" aria-hidden="true"></span>
-          <h2>Loading campus locations…</h2>
-          <p>Fetching categories, priorities and locations.</p>
+          <h2>${escapeHtml(t('report.loadingTitle'))}</h2>
+          <p>${escapeHtml(t('report.loadingText'))}</p>
         </section>
       </div>
     `;
@@ -409,12 +440,12 @@ export function createReportView({ navigate } = {}) {
     root.innerHTML = `
       <div class="page report-page">
         ${headerHtml()}
-        <section class="glass-card state-card report-state" aria-label="Report form error">
+        <section class="glass-card state-card report-state" aria-label="${escapeHtml(t('report.loadErrorAria'))}">
           ${inlineErrorHtml(metaError, {
             error: 'load_failed',
-            detail: 'Unable to load categories, priorities and locations. Please try again.',
+            detail: t('report.loadErrorDetail'),
           })}
-          <button type="button" class="gc-btn gc-btn--primary" data-action="retry-meta">${ICONS.alert}<span>Retry</span></button>
+          <button type="button" class="gc-btn gc-btn--primary" data-action="retry-meta">${ICONS.alert}<span>${escapeHtml(t('common.retry'))}</span></button>
         </section>
       </div>
     `;
@@ -424,25 +455,25 @@ export function createReportView({ navigate } = {}) {
     const disabledAttr = speechSupported ? '' : ' disabled';
     const unsupportedNote = speechSupported
       ? ''
-      : '<p class="report-voice__note report-voice__note--muted" data-voice-unsupported>Voice input requires Chrome or Edge</p>';
+      : `<p class="report-voice__note report-voice__note--muted" data-voice-unsupported>${escapeHtml(t('report.voiceUnsupported'))}</p>`;
     return `
       <div class="report-voice" data-voice>
         <div class="report-voice__bar">
           <button type="button" class="report-voice__btn" id="voice-btn" data-voice-toggle
-            aria-label="Speak Report" aria-pressed="false"${disabledAttr}>
+            aria-label="${escapeHtml(t('report.speakReport'))}" aria-pressed="false"${disabledAttr}>
             <span class="report-voice__icon" data-voice-icon aria-hidden="true">${ICONS.mic}</span>
-            <span class="report-voice__label" data-voice-label>Speak Report</span>
+            <span class="report-voice__label" data-voice-label>${escapeHtml(t('report.speakReport'))}</span>
           </button>
           <div class="report-voice__lang">
             <select class="gc-select report-voice__select" id="voice-lang" data-voice-lang
-              aria-label="Voice input language"${disabledAttr}>
-              <option value="en-IN"${voiceLang === 'en-IN' ? ' selected' : ''}>English — India</option>
-              <option value="te-IN"${voiceLang === 'te-IN' ? ' selected' : ''}>తెలుగు</option>
-              <option value="hi-IN"${voiceLang === 'hi-IN' ? ' selected' : ''}>हिन्दी</option>
+              aria-label="${escapeHtml(t('report.voiceLangAria'))}"${disabledAttr}>
+              <option value="en-IN"${voiceLang === 'en-IN' ? ' selected' : ''}>${escapeHtml(t('report.voiceEnglishIndia'))}</option>
+              <option value="te-IN"${voiceLang === 'te-IN' ? ' selected' : ''}>${escapeHtml(t('report.voiceTelugu'))}</option>
+              <option value="hi-IN"${voiceLang === 'hi-IN' ? ' selected' : ''}>${escapeHtml(t('report.voiceHindi'))}</option>
             </select>
           </div>
           <span class="report-voice__dot" data-voice-dot aria-hidden="true" hidden></span>
-          <span class="report-voice__live" data-voice-live hidden>Listening…</span>
+          <span class="report-voice__live" data-voice-live hidden>${escapeHtml(t('report.listening'))}</span>
         </div>
         <p class="report-voice__interim" data-voice-interim aria-live="polite" hidden></p>
         <p class="report-voice__note" data-voice-hint role="status" aria-live="polite" hidden></p>
@@ -458,6 +489,7 @@ export function createReportView({ navigate } = {}) {
       return;
     }
     root.removeAttribute('aria-busy');
+    const optionalTag = `<span class="report-optional">${escapeHtml(t('common.optional'))}</span>`;
     root.innerHTML = `
       <div class="page report-page">
         ${headerHtml()}
@@ -466,53 +498,53 @@ export function createReportView({ navigate } = {}) {
           <form class="glass-card report-form" id="report-form" novalidate>
             <div class="gc-field">
               <div class="gc-field__label-row">
-                <label class="gc-field__label" for="report-title">Title</label>
+                <label class="gc-field__label" for="report-title">${escapeHtml(t('report.titleLabel'))}</label>
                 <span class="gc-counter" id="title-count">${escapeHtml(form.title.length)}/120</span>
               </div>
               <input class="gc-input" id="report-title" name="title" type="text" maxlength="120"
-                placeholder="e.g. Water leak in main block washroom" autocomplete="off"
+                placeholder="${escapeHtml(t('report.titlePlaceholder'))}" autocomplete="off"
                 value="${escapeHtml(form.title)}" aria-describedby="report-title-hint report-title-error" required />
-              <p class="gc-field__hint" id="report-title-hint">5–120 characters. A clear summary helps triage.</p>
+              <p class="gc-field__hint" id="report-title-hint">${escapeHtml(t('report.titleHint'))}</p>
               <p class="gc-field__error" id="report-title-error" role="alert" hidden></p>
             </div>
 
             <div class="gc-field">
               <div class="gc-field__label-row">
-                <label class="gc-field__label" for="report-description">Description</label>
+                <label class="gc-field__label" for="report-description">${escapeHtml(t('report.descriptionLabel'))}</label>
                 <span class="gc-counter" id="description-count">${escapeHtml(form.description.length)}/1000</span>
               </div>
               ${voiceToolbarHtml()}
               <textarea class="gc-textarea" id="report-description" name="description" rows="5" maxlength="1000"
-                placeholder="What did you notice? Include details that help maintenance find and fix it."
+                placeholder="${escapeHtml(t('report.descriptionPlaceholder'))}"
                 aria-describedby="report-description-hint report-description-error" required>${escapeHtml(form.description)}</textarea>
-              <p class="gc-field__hint" id="report-description-hint">10–1000 characters. Mention visible damage, smells or safety risks.</p>
+              <p class="gc-field__hint" id="report-description-hint">${escapeHtml(t('report.descriptionHint'))}</p>
               <p class="gc-field__error" id="report-description-error" role="alert" hidden></p>
             </div>
 
             <div class="report-row">
               <div class="gc-field">
-                <label class="gc-field__label" for="report-location">Location</label>
+                <label class="gc-field__label" for="report-location">${escapeHtml(t('report.locationLabel'))}</label>
                 <select class="gc-select" id="report-location" name="location_id" aria-describedby="report-location-error" required>
-                  ${selectOptionsHtml(meta.locations, form.location_id, { placeholder: 'Select a location' })}
+                  ${selectOptionsHtml(meta.locations, form.location_id, { placeholder: t('report.selectLocation') })}
                 </select>
                 <p class="gc-field__error" id="report-location-error" role="alert" hidden></p>
               </div>
               <div class="gc-field">
                 <div class="gc-field__label-row">
-                  <label class="gc-field__label" for="report-location-detail">Location detail <span class="report-optional">optional</span></label>
+                  <label class="gc-field__label" for="report-location-detail">${escapeHtml(t('report.locationDetailLabel'))} ${optionalTag}</label>
                   <span class="gc-counter" id="detail-count">${escapeHtml(form.location_detail.length)}/120</span>
                 </div>
                 <input class="gc-input" id="report-location-detail" name="location_detail" type="text" maxlength="120"
-                  placeholder="e.g. Ground-floor washroom, left basin" autocomplete="off"
+                  placeholder="${escapeHtml(t('report.locationDetailPlaceholder'))}" autocomplete="off"
                   value="${escapeHtml(form.location_detail)}" aria-describedby="report-location-detail-error" />
                 <p class="gc-field__error" id="report-location-detail-error" role="alert" hidden></p>
               </div>
             </div>
 
             <div class="gc-field report-photo-field">
-              <label class="gc-field__label" for="photo-input">Photo <span class="report-optional">optional</span></label>
+              <label class="gc-field__label" for="photo-input">${escapeHtml(t('report.photoLabel'))} ${optionalTag}</label>
               <input class="gc-input report-file" id="photo-input" type="file" accept="image/jpeg,image/png,image/webp" />
-              <p class="gc-field__hint">JPEG, PNG or WebP only. Resized to a maximum 1024px edge and saved as JPEG.</p>
+              <p class="gc-field__hint">${escapeHtml(t('report.photoHint'))}</p>
               <div id="photo-error" hidden></div>
               <div id="photo-preview" class="photo-preview" hidden></div>
             </div>
@@ -521,22 +553,22 @@ export function createReportView({ navigate } = {}) {
 
             <div class="report-actions">
               <button type="button" class="gc-btn gc-btn--secondary" id="analyze-btn">
-                ${ICONS.spark}<span data-analyze-label>Analyze Issue</span>
+                ${ICONS.spark}<span data-analyze-label>${escapeHtml(t('report.analyze'))}</span>
               </button>
               <button type="submit" class="gc-btn gc-btn--primary" id="submit-btn">
-                ${ICONS.report}<span data-submit-label>Submit Report</span>
+                ${ICONS.report}<span data-submit-label>${escapeHtml(t('report.submit'))}</span>
               </button>
             </div>
           </form>
 
           <aside class="report-side">
             <section class="glass-card report-analysis-card" id="analysis-card" aria-live="polite"></section>
-            <section class="glass-card report-tips" aria-label="Reporting tips">
-              <p class="page-eyebrow">Quick tips</p>
+            <section class="glass-card report-tips" aria-label="${escapeHtml(t('report.tipsAria'))}">
+              <p class="page-eyebrow">${escapeHtml(t('report.tipsTitle'))}</p>
               <ul>
-                <li>Use the closest campus location and add a landmark in location detail.</li>
-                <li>Analyze first to see the suggested category, priority and similar open reports.</li>
-                <li>You can submit without analyzing — the campus team will still triage it.</li>
+                <li>${escapeHtml(t('report.tip1'))}</li>
+                <li>${escapeHtml(t('report.tip2'))}</li>
+                <li>${escapeHtml(t('report.tip3'))}</li>
               </ul>
             </section>
           </aside>
@@ -566,17 +598,18 @@ export function createReportView({ navigate } = {}) {
     if (!preview || !errBox) return;
 
     if (photoError) {
-      setInlineError(errBox, photoError, {
-        error: 'photo_error',
-        detail: 'Could not process the selected photo.',
-      });
+      setInlineError(
+        errBox,
+        localizeError(photoError, 'photo.errProcess'),
+        { error: 'photo_error', detail: t('photo.errProcess') }
+      );
     } else {
       clearInlineError(errBox);
     }
 
     if (photoBusy) {
       preview.hidden = false;
-      preview.innerHTML = `<p class="photo-preview__busy"><span class="spinner" aria-hidden="true"></span>Processing photo…</p>`;
+      preview.innerHTML = `<p class="photo-preview__busy"><span class="spinner" aria-hidden="true"></span>${escapeHtml(t('report.processingPhoto'))}</p>`;
       return;
     }
 
@@ -588,12 +621,12 @@ export function createReportView({ navigate } = {}) {
 
     preview.hidden = false;
     preview.innerHTML = `
-      <div class="photo-preview__thumb"><img id="photo-thumb" alt="Selected issue photo preview" /></div>
+      <div class="photo-preview__thumb"><img id="photo-thumb" alt="${escapeHtml(t('report.photoAlt'))}" /></div>
       <div class="photo-preview__meta">
         <p class="photo-preview__name">${escapeHtml(photoName || 'photo.jpg')}</p>
-        <p class="photo-preview__hint">Ready to attach</p>
+        <p class="photo-preview__hint">${escapeHtml(t('report.readyToAttach'))}</p>
       </div>
-      <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm" data-photo-remove>Remove</button>
+      <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm" data-photo-remove>${escapeHtml(t('common.remove'))}</button>
     `;
     const img = preview.querySelector('#photo-thumb');
     if (img) img.src = photoDataUrl;
@@ -603,22 +636,22 @@ export function createReportView({ navigate } = {}) {
     if (!analysisError) return '';
     return `<div id="analyze-error" data-analyze-error>${inlineErrorHtml(analysisError, {
       error: 'analyze_failed',
-      detail: 'Could not analyze this issue right now. You can still submit it.',
+      detail: t('report.errAnalyze'),
     })}</div>`;
   }
 
   function similarItemHtml(item) {
     const count = safeCount(item.support_count);
     const supported = item.supported_by_me === true;
-    const supportLabel = supported ? 'Supported' : 'Me too';
+    const supportLabel = supported ? t('common.supported') : t('common.meToo');
     const location = item.location_name ? `<span>${escapeHtml(item.location_name)}</span>` : '';
     return `<div class="similar-item" data-similar-id="${escapeHtml(item.id)}">
       <div class="similar-item__main">
-        <p class="similar-item__title">${escapeHtml(item.title || 'Untitled issue')}</p>
+        <p class="similar-item__title">${escapeHtml(item.title || t('common.untitledIssue'))}</p>
         <div class="similar-item__meta">
           ${statusBadgeFor(item.status, meta)}
           ${location}
-          <span class="similar-item__count">${escapeHtml(formatInt(count))} supporters</span>
+          <span class="similar-item__count">${escapeHtml(t('common.supporters', { count: formatInt(count) }))}</span>
         </div>
       </div>
       <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm similar-item__btn${supported ? ' is-supported' : ''}"
@@ -633,55 +666,55 @@ export function createReportView({ navigate } = {}) {
     const card = root.querySelector('#analysis-card');
     if (!card) return;
 
-    const sourceLabel = analysis ? (analysis.source === 'ai' ? 'AI' : 'Rules') : '';
+    const sourceLabel = analysis ? (analysis.source === 'ai' ? t('report.sourceAi') : t('report.sourceRules')) : '';
     const sourceClass = analysis && analysis.source === 'ai' ? 'report-source--ai' : 'report-source--rules';
     const sourceBadge = analysis
-      ? `<span class="report-source ${sourceClass}" title="Suggestion source">${escapeHtml(sourceLabel)}</span>`
+      ? `<span class="report-source ${sourceClass}" title="${escapeHtml(t('report.sourceTitle'))}">${escapeHtml(sourceLabel)}</span>`
       : '';
 
     let content = '';
     if (analyzeLoading) {
-      content = `<div class="report-analysis__loading"><span class="spinner" aria-hidden="true"></span><p>Analyzing your report…</p></div>`;
+      content = `<div class="report-analysis__loading"><span class="spinner" aria-hidden="true"></span><p>${escapeHtml(t('report.analyzeLoading'))}</p></div>`;
     } else if (!analysis) {
-      content = `<p class="report-analysis__hint">Add a title and description (at least 3 and 5 characters), then select <strong>Analyze Issue</strong> for a suggested category, priority and similar reports. You can skip analysis and submit at any time.</p>`;
+      content = `<p class="report-analysis__hint">${escapeHtml(t('report.analyzeHintBefore'))}<strong>${escapeHtml(t('report.analyze'))}</strong>${escapeHtml(t('report.analyzeHintAfter'))}</p>`;
     } else {
       const similar = analysis.similar || [];
       const similarHtml = similar.length
         ? similar.map(similarItemHtml).join('')
-        : `<p class="report-analysis__hint">No similar unresolved issues were found.</p>`;
+        : `<p class="report-analysis__hint">${escapeHtml(t('report.noSimilar'))}</p>`;
       const reasonHtml = analysis.reason
-        ? `<div class="report-analysis__reason"><span class="report-analysis__label">Reason</span><p>${escapeHtml(analysis.reason)}</p></div>`
+        ? `<div class="report-analysis__reason"><span class="report-analysis__label">${escapeHtml(t('report.reason'))}</span><p>${escapeHtml(analysis.reason)}</p></div>`
         : '';
       const sdgsHtml = analysis.sdgs.length
         ? `<div class="sdg-chips">${sdgChipsHtml(analysis.sdgs)}</div>`
-        : `<p class="report-analysis__hint">No SDG match was returned.</p>`;
+        : `<p class="report-analysis__hint">${escapeHtml(t('report.noSdg'))}</p>`;
 
       content = `
         <div class="report-analysis__grid">
           <div class="gc-field">
-            <label class="gc-field__label" for="report-category">Category</label>
+            <label class="gc-field__label" for="report-category">${escapeHtml(t('common.category'))}</label>
             <select class="gc-select" id="report-category">
               ${selectOptionsHtml(meta.categories, analysis.category)}
             </select>
-            <p class="gc-field__hint">Edit to override the suggestion.</p>
+            <p class="gc-field__hint">${escapeHtml(t('report.overrideHint'))}</p>
           </div>
           <div class="gc-field">
-            <label class="gc-field__label" for="report-priority">Priority</label>
+            <label class="gc-field__label" for="report-priority">${escapeHtml(t('common.priority'))}</label>
             <select class="gc-select" id="report-priority">
               ${selectOptionsHtml(meta.priorities, analysis.priority)}
             </select>
-            <p class="gc-field__hint">Edit to override the suggestion.</p>
+            <p class="gc-field__hint">${escapeHtml(t('report.overrideHint'))}</p>
           </div>
         </div>
         <div class="report-analysis__sdgs">
-          <span class="report-analysis__label">SDGs</span>
+          <span class="report-analysis__label">${escapeHtml(t('report.sdgs'))}</span>
           ${sdgsHtml}
         </div>
         ${reasonHtml}
         <div class="report-similar">
           <div class="report-similar__head">
-            <h3>Similar unresolved issues</h3>
-            <span class="report-similar__hint">Up to 3</span>
+            <h3>${escapeHtml(t('report.similarTitle'))}</h3>
+            <span class="report-similar__hint">${escapeHtml(t('report.upTo3'))}</span>
           </div>
           ${similarHtml}
         </div>
@@ -691,8 +724,8 @@ export function createReportView({ navigate } = {}) {
     card.innerHTML = `
       <div class="report-analysis__head">
         <div>
-          <p class="page-eyebrow">Triage assistant</p>
-          <h2 class="report-analysis__title">Smart triage</h2>
+          <p class="page-eyebrow">${escapeHtml(t('report.triageEyebrow'))}</p>
+          <h2 class="report-analysis__title">${escapeHtml(t('report.triageTitle'))}</h2>
         </div>
         ${sourceBadge}
       </div>
@@ -711,7 +744,7 @@ export function createReportView({ navigate } = {}) {
       analyzeBtn.classList.toggle('is-loading', analyzeLoading);
       analyzeBtn.setAttribute('aria-busy', String(analyzeLoading));
       const label = analyzeBtn.querySelector('[data-analyze-label]');
-      if (label) label.textContent = analyzeLoading ? 'Analyzing…' : 'Analyze Issue';
+      if (label) label.textContent = analyzeLoading ? t('report.analyzing') : t('report.analyze');
     }
 
     const submitBtn = root.querySelector('#submit-btn');
@@ -722,10 +755,10 @@ export function createReportView({ navigate } = {}) {
       const label = submitBtn.querySelector('[data-submit-label]');
       if (label) {
         label.textContent = submitLoading
-          ? 'Submitting…'
+          ? t('report.submitting')
           : photoBusy
-            ? 'Processing photo…'
-            : 'Submit Report';
+            ? t('report.processingPhoto')
+            : t('report.submit');
       }
     }
   }
@@ -734,10 +767,10 @@ export function createReportView({ navigate } = {}) {
   function applyVoiceHint() {
     const hintEl = root.querySelector('[data-voice-hint]');
     if (!hintEl) return;
-    let text = voiceHintText;
+    let text = voiceHintKey ? t(voiceHintKey, voiceHintVars) : '';
     let tone = voiceHintTone;
     if (!text && speechSupported && !window.isSecureContext) {
-      text = 'Voice input requires localhost or HTTPS';
+      text = t('report.voiceNeedSecure');
       tone = 'warning';
     }
     hintEl.textContent = text || '';
@@ -746,21 +779,23 @@ export function createReportView({ navigate } = {}) {
     hintEl.hidden = !text;
   }
 
-  function setVoiceHint(text, tone = 'error') {
-    voiceHintText = String(text ?? '');
-    voiceHintTone = voiceHintText ? tone : '';
+  function setVoiceHint(key, tone = 'error', vars = null) {
+    voiceHintKey = String(key ?? '');
+    voiceHintVars = vars;
+    voiceHintTone = voiceHintKey ? tone : '';
     applyVoiceHint();
   }
 
   function applyVoiceMatch() {
     const matchEl = root.querySelector('[data-voice-match]');
     if (!matchEl) return;
-    matchEl.textContent = voiceMatchText;
-    matchEl.hidden = !voiceMatchText;
+    const text = voiceMatchName ? t('report.voiceMatched', { name: voiceMatchName }) : '';
+    matchEl.textContent = text;
+    matchEl.hidden = !text;
   }
 
   function clearVoiceMatch() {
-    voiceMatchText = '';
+    voiceMatchName = '';
     if (voiceMatchTimer) {
       clearTimeout(voiceMatchTimer);
       voiceMatchTimer = null;
@@ -774,12 +809,12 @@ export function createReportView({ navigate } = {}) {
   }
 
   function showVoiceMatch(locationName) {
-    voiceMatchText = `Matched location: ${locationName}`;
+    voiceMatchName = String(locationName ?? '');
     applyVoiceMatch();
     if (voiceMatchTimer) clearTimeout(voiceMatchTimer);
     voiceMatchTimer = setTimeout(() => {
       voiceMatchTimer = null;
-      voiceMatchText = '';
+      voiceMatchName = '';
       applyVoiceMatch();
     }, 6000);
   }
@@ -790,7 +825,7 @@ export function createReportView({ navigate } = {}) {
     bar.classList.toggle('is-listening', isListening);
     const btn = bar.querySelector('[data-voice-toggle]');
     if (btn) {
-      const labelText = isListening ? 'Stop Listening' : 'Speak Report';
+      const labelText = isListening ? t('report.stopListening') : t('report.speakReport');
       btn.disabled = !speechSupported;
       btn.classList.toggle('is-listening', isListening);
       btn.setAttribute('aria-pressed', String(isListening));
@@ -808,7 +843,10 @@ export function createReportView({ navigate } = {}) {
     const dot = bar.querySelector('[data-voice-dot]');
     if (dot) dot.hidden = !isListening;
     const live = bar.querySelector('[data-voice-live]');
-    if (live) live.hidden = !isListening;
+    if (live) {
+      live.textContent = t('report.listening');
+      live.hidden = !isListening;
+    }
     const interimEl = bar.querySelector('[data-voice-interim]');
     if (interimEl && !isListening) {
       interimEl.textContent = '';
@@ -882,10 +920,8 @@ export function createReportView({ navigate } = {}) {
     if (sessionId !== voiceSessionId) return;
     const code = event && event.error ? String(event.error) : '';
     if (code === 'aborted') return;
-    const message =
-      VOICE_ERROR_MESSAGES[code] ||
-      'Voice input is unavailable right now. You can still type your report.';
-    setVoiceHint(message, 'error');
+    const hintKey = VOICE_ERROR_KEYS[code] || 'report.voiceUnavailable';
+    setVoiceHint(hintKey, 'error');
   }
 
   function applyVoiceTranscript(transcript) {
@@ -963,7 +999,8 @@ export function createReportView({ navigate } = {}) {
     if (!descEl) return;
 
     clearVoiceMatch();
-    voiceHintText = '';
+    voiceHintKey = '';
+    voiceHintVars = null;
     voiceHintTone = '';
     setVoiceInterim('');
     voiceStopping = false;
@@ -980,7 +1017,7 @@ export function createReportView({ navigate } = {}) {
       isListening = false;
       sessionStartText = '';
       syncVoiceUi();
-      setVoiceHint('Voice input is unavailable right now. You can still type your report.', 'error');
+      setVoiceHint('report.voiceUnavailable', 'error');
       return;
     }
 
@@ -1014,12 +1051,9 @@ export function createReportView({ navigate } = {}) {
       syncVoiceUi();
       const errorName = err && err.name ? String(err.name) : '';
       if (errorName === 'NotAllowedError' || errorName === 'SecurityError') {
-        setVoiceHint(
-          'Microphone permission blocked. Allow mic access in browser settings.',
-          'error'
-        );
+        setVoiceHint('report.voicePermission', 'error');
       } else {
-        setVoiceHint('Could not start voice input. Tap the mic to try again.', 'error');
+        setVoiceHint('report.voiceStartFailed', 'error');
       }
     }
   }
@@ -1057,7 +1091,8 @@ export function createReportView({ navigate } = {}) {
     }
     setVoiceInterim('');
     if (clearHint) {
-      voiceHintText = '';
+      voiceHintKey = '';
+      voiceHintVars = null;
       voiceHintTone = '';
       clearVoiceMatch();
     }
@@ -1122,7 +1157,7 @@ export function createReportView({ navigate } = {}) {
       photoDataUrl = null;
       photoName = '';
       photoBusy = false;
-      photoError = { error: 'invalid_photo', detail: 'Photo must be a JPEG, PNG or WebP image.' };
+      photoError = { error: 'invalid_photo', detailKey: 'photo.errInvalidType' };
       renderPhotoSlot();
       updateActionState();
       return;
@@ -1148,7 +1183,7 @@ export function createReportView({ navigate } = {}) {
       photoBusy = false;
       photoError = {
         error: 'photo_error',
-        detail: err && err.message ? err.message : 'Could not process the selected photo.',
+        detailKey: err && err.i18nKey ? err.i18nKey : 'photo.errProcess',
       };
     }
 
@@ -1225,7 +1260,7 @@ export function createReportView({ navigate } = {}) {
     const previousHtml = btn.innerHTML;
     btn.dataset.busy = 'true';
     btn.disabled = true;
-    btn.textContent = 'Supporting…';
+    btn.textContent = t('common.supporting');
 
     try {
       const result = await supportIssue(item.id);
@@ -1238,7 +1273,7 @@ export function createReportView({ navigate } = {}) {
       btn.disabled = true;
       btn.classList.add('is-supported');
       btn.setAttribute('aria-pressed', 'true');
-      btn.innerHTML = `${ICONS.check}<span>Supported · ${escapeHtml(formatInt(item.support_count))}</span>`;
+      btn.innerHTML = `${ICONS.check}<span>${escapeHtml(t('common.supported'))} · ${escapeHtml(formatInt(item.support_count))}</span>`;
       if (errBox) clearInlineError(errBox);
     } catch (err) {
       btn.dataset.busy = 'false';
@@ -1248,7 +1283,7 @@ export function createReportView({ navigate } = {}) {
       if (errBox) {
         setInlineError(errBox, err, {
           error: 'support_failed',
-          detail: 'Could not add your support. Please try again.',
+          detail: t('report.errSupport'),
         });
       }
     }
@@ -1263,24 +1298,24 @@ export function createReportView({ navigate } = {}) {
     let firstInvalid = null;
 
     if (!title) {
-      setFieldError('report-title', 'Enter a title.');
+      setFieldError('report-title', t('report.errTitleRequired'));
       firstInvalid = firstInvalid || root.querySelector('#report-title');
     } else if (title.length < 5) {
-      setFieldError('report-title', 'Title must be at least 5 characters.');
+      setFieldError('report-title', t('report.errTitleShort'));
       firstInvalid = firstInvalid || root.querySelector('#report-title');
     } else if (title.length > 120) {
-      setFieldError('report-title', 'Title must be 120 characters or fewer.');
+      setFieldError('report-title', t('report.errTitleLong'));
       firstInvalid = firstInvalid || root.querySelector('#report-title');
     }
 
     if (!description) {
-      setFieldError('report-description', 'Enter a description.');
+      setFieldError('report-description', t('report.errDescRequired'));
       firstInvalid = firstInvalid || root.querySelector('#report-description');
     } else if (description.length < 10) {
-      setFieldError('report-description', 'Description must be at least 10 characters.');
+      setFieldError('report-description', t('report.errDescShort'));
       firstInvalid = firstInvalid || root.querySelector('#report-description');
     } else if (description.length > 1000) {
-      setFieldError('report-description', 'Description must be 1000 characters or fewer.');
+      setFieldError('report-description', t('report.errDescLong'));
       firstInvalid = firstInvalid || root.querySelector('#report-description');
     }
 
@@ -1289,15 +1324,15 @@ export function createReportView({ navigate } = {}) {
       Array.isArray(meta?.locations) &&
       meta.locations.some((loc) => loc.id === form.location_id);
     if (!form.location_id) {
-      setFieldError('report-location', 'Select a location.');
+      setFieldError('report-location', t('report.errLocationRequired'));
       firstInvalid = firstInvalid || root.querySelector('#report-location');
     } else if (!locationKnown) {
-      setFieldError('report-location', 'Choose a valid campus location.');
+      setFieldError('report-location', t('report.errLocationInvalid'));
       firstInvalid = firstInvalid || root.querySelector('#report-location');
     }
 
     if (detail.length > 120) {
-      setFieldError('report-location-detail', 'Location detail must be 120 characters or fewer.');
+      setFieldError('report-location-detail', t('report.errDetailLong'));
       firstInvalid = firstInvalid || root.querySelector('#report-location-detail');
     }
 
@@ -1371,12 +1406,26 @@ export function createReportView({ navigate } = {}) {
       const result = await createIssue(payload);
       const created = result && typeof result === 'object' ? result : {};
       submitLoading = false;
+      const mergedDuplicate = created.merged_duplicate === true;
+      const reportCount = Math.max(1, safeCount(created.report_count) || 1);
       success = {
         id: created.id !== undefined && created.id !== null ? created.id : null,
         title: typeof created.title === 'string' && created.title ? created.title : title,
+        merged_duplicate: mergedDuplicate,
+        report_count: reportCount,
       };
       resetFormAfterSuccess();
-      showToast('Issue reported successfully.', { type: 'success' });
+      if (mergedDuplicate) {
+        showToast(
+          t('report.toastMerged', {
+            id: success.id !== null ? formatInt(success.id) : '—',
+            count: formatInt(Math.max(2, reportCount)),
+          }),
+          { type: 'warning', title: t('report.mergedTitle') }
+        );
+      } else {
+        showToast(t('report.toastSubmitted'), { type: 'success' });
+      }
       if (active) renderForm();
     } catch (err) {
       submitLoading = false;
@@ -1390,13 +1439,52 @@ export function createReportView({ navigate } = {}) {
         if (box) {
           setInlineError(box, err, {
             error: 'submit_failed',
-            detail: 'Unable to submit the report. Please try again.',
+            detail: t('report.errSubmit'),
           });
         }
         updateActionState();
       }
     }
   }
+
+  // ------------------------------------- language switch (drafts kept)
+  onLangChange(() => {
+    if (!active) return;
+    // Auto-sync Voice-to-Report language to the UI language unless recording.
+    if (!isListening) voiceLang = getSpeechLocale();
+    if (!meta) {
+      if (metaError) renderMetaError();
+      else if (metaLoading) renderMetaLoading();
+      return;
+    }
+    // Preserve user-edited category/priority choices across the re-render.
+    const catSel = root.querySelector('#report-category');
+    const priSel = root.querySelector('#report-priority');
+    const overrideCategory = catSel ? catSel.value : null;
+    const overridePriority = priSel ? priSel.value : null;
+
+    // renderForm() rebuilds from state, which already holds title / description /
+    // location / location_detail, plus photo and analysis state.
+    renderForm();
+
+    if (overrideCategory !== null) {
+      const nextCat = root.querySelector('#report-category');
+      if (nextCat) nextCat.value = overrideCategory;
+    }
+    if (overridePriority !== null) {
+      const nextPri = root.querySelector('#report-priority');
+      if (nextPri) nextPri.value = overridePriority;
+    }
+    if (submitError) {
+      const box = root.querySelector('#report-submit-error');
+      if (box) {
+        setInlineError(box, submitError, {
+          error: 'submit_failed',
+          detail: t('report.errSubmit'),
+        });
+      }
+    }
+  });
 
   // ----------------------------------------------------------- events
   root.addEventListener('input', (event) => {
@@ -1509,6 +1597,7 @@ export function createReportView({ navigate } = {}) {
       success = null;
       submitError = null;
       analysisError = null;
+      if (!isListening) voiceLang = getSpeechLocale();
       if (meta) {
         renderForm();
       } else {

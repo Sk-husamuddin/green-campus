@@ -28,6 +28,7 @@ import {
   setInlineError,
   showToast,
 } from '../utils/escape.js';
+import { onLangChange, t } from '../i18n/index.js';
 import {
   buildAuditReportHtml,
   downloadIssuesCsv,
@@ -85,6 +86,8 @@ function normalizeIssue(raw) {
     support_count: safeCount(src.support_count),
     supported_by_me: src.supported_by_me === true,
     has_photo: src.has_photo === true,
+    report_count: Math.max(1, safeCount(src.report_count) || 1),
+    duplicate_reports_count: safeCount(src.duplicate_reports_count),
     assigned_to: normalizeAssigned(src.assigned_to),
     resolution_note: typeof src.resolution_note === 'string' ? src.resolution_note : '',
     has_resolution_photo: src.has_resolution_photo === true,
@@ -211,7 +214,7 @@ export function createManageView({ navigate } = {}) {
   function staffOptions() {
     return (staff || []).map((member) => ({
       id: String(member.id),
-      label: `${member.name || 'Staff member'} · ${departmentLabel(member.department) || 'General'}`,
+      label: `${member.name || t('common.staffMember')} · ${departmentLabel(member.department) || t('common.general')}`,
     }));
   }
 
@@ -233,14 +236,14 @@ export function createManageView({ navigate } = {}) {
       <div class="page manage-page">
         <header class="page-head">
           <div class="page-head__text">
-            <p class="page-eyebrow">Admin tools</p>
-            <h1 class="page-heading">Issue Management</h1>
-            <p class="page-lede">Verify submitted resolutions, assign department staff, and keep issues moving.</p>
+            <p class="page-eyebrow">${escapeHtml(t('manage.eyebrow'))}</p>
+            <h1 class="page-heading">${escapeHtml(t('manage.title'))}</h1>
+            <p class="page-lede">${escapeHtml(t('manage.lede'))}</p>
           </div>
           <div class="page-actions manage-head-actions">
-            <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="manage-export-csv">${ICONS.download}<span data-export-label>Export CSV</span></button>
-            <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="manage-audit-pdf">${ICONS.printer}<span data-pdf-label>Audit PDF</span></button>
-            <button type="button" class="gc-btn gc-btn--danger" data-reset-open>${ICONS.alert}<span>Reset Demo Data</span></button>
+            <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="manage-export-csv">${ICONS.download}<span data-export-label>${escapeHtml(t('common.exportCsv'))}</span></button>
+            <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="manage-audit-pdf">${ICONS.printer}<span data-pdf-label>${escapeHtml(t('common.auditPdf'))}</span></button>
+            <button type="button" class="gc-btn gc-btn--danger" data-reset-open>${ICONS.alert}<span>${escapeHtml(t('manage.resetDemo'))}</span></button>
           </div>
         </header>
         <div id="manage-queue-slot"></div>
@@ -259,8 +262,8 @@ export function createManageView({ navigate } = {}) {
     const expanded = queueExpandedId === key;
     const detailState = queueDetails.get(key);
     const detail = detailState?.issue || null;
-    const title = issue.title || 'Untitled issue';
-    const location = issue.location_name || issue.location_id || 'Unknown location';
+    const title = issue.title || t('common.untitledIssue');
+    const location = issue.location_name || issue.location_id || t('common.unknownLocation');
     const resolutionNote =
       (detail?.resolution_note ?? issue.resolution_note ?? '').trim();
     const noteValue = queueNotes.get(key) ?? '';
@@ -272,15 +275,15 @@ export function createManageView({ navigate } = {}) {
       if (detailState?.loading && !detail) {
         reviewHtml = `<div class="verify-card__loading">
           <span class="state-card__spinner" aria-hidden="true"></span>
-          <p>Loading resolution proof and details…</p>
+          <p>${escapeHtml(t('manage.queueLoading'))}</p>
         </div>`;
       } else if (detailState?.error) {
         reviewHtml = `<div class="verify-card__error">
           ${inlineErrorHtml(detailState.error, {
             error: 'detail_failed',
-            detail: 'Could not load the resolution proof. Please try again.',
+            detail: t('manage.queueDetailError'),
           })}
-          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-verify-retry="${idText}">Retry proof</button>
+          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-verify-retry="${idText}">${escapeHtml(t('manage.retryProof'))}</button>
         </div>`;
       } else {
         const shown = detail || issue;
@@ -289,41 +292,41 @@ export function createManageView({ navigate } = {}) {
         const submittedAt = shown.submitted_at || issue.submitted_at;
         reviewHtml = `<div class="verify-review">
           <div class="verify-proof">
-            <p class="verify-proof__label">Staff resolution note</p>
-            <p class="verify-note-text">${escapeHtml(noteText || 'No resolution note provided.')}</p>
+            <p class="verify-proof__label">${escapeHtml(t('manage.staffNote'))}</p>
+            <p class="verify-note-text">${escapeHtml(noteText || t('issues.noResolutionNote'))}</p>
             ${
               submittedAt
-                ? `<p class="verify-proof__meta">Submitted <time datetime="${escapeHtml(submittedAt)}">${escapeHtml(formatDateTime(submittedAt))}</time></p>`
+                ? `<p class="verify-proof__meta">${escapeHtml(t('manage.submitted'))} <time datetime="${escapeHtml(submittedAt)}">${escapeHtml(formatDateTime(submittedAt))}</time></p>`
                 : ''
             }
             ${
               proof
-                ? `<div class="verify-proof__photo"><img src="${escapeHtml(proof)}" alt="Resolution proof photo for ${escapeHtml(title)}" /></div>`
+                ? `<div class="verify-proof__photo"><img src="${escapeHtml(proof)}" alt="${escapeHtml(t('manage.proofAlt', { title }))}" /></div>`
                 : shown.has_resolution_photo || issue.has_resolution_photo
-                  ? `<p class="verify-proof__meta">Proof photo attached (preview unavailable in this response).</p>`
-                  : `<p class="verify-proof__meta">No proof photo attached.</p>`
+                  ? `<p class="verify-proof__meta">${escapeHtml(t('manage.proofUnavailable'))}</p>`
+                  : `<p class="verify-proof__meta">${escapeHtml(t('manage.noProof'))}</p>`
             }
           </div>
           <div class="gc-field verify-note-field">
-            <label class="gc-field__label" for="verify-note-${idText}">Verification note <span class="verify-optional">optional · max 500 characters</span></label>
+            <label class="gc-field__label" for="verify-note-${idText}">${escapeHtml(t('manage.verifyNote'))} <span class="verify-optional">${escapeHtml(t('manage.verifyNoteOptional'))}</span></label>
             <textarea class="gc-input verify-note" id="verify-note-${idText}" data-verify-note="${idText}"
-              rows="2" maxlength="500" placeholder="Optional note for the staff member (required context if sending back)…"
+              rows="2" maxlength="500" placeholder="${escapeHtml(t('manage.verifyNotePlaceholder'))}"
               ${submitting ? 'disabled' : ''}>${escapeHtml(noteValue)}</textarea>
           </div>
           ${
             actionError
               ? `<div>${inlineErrorHtml(actionError, {
                   error: 'verify_failed',
-                  detail: 'Could not update this issue. Please try again.',
+                  detail: t('manage.verifyError'),
                 })}</div>`
               : ''
           }
           <div class="verify-actions">
             <button type="button" class="gc-btn gc-btn--green" data-verify-approve="${idText}"${submitting ? ' disabled' : ''}>
-              ${ICONS.check}<span>${submitting ? 'Saving…' : 'Approve & Resolve'}</span>
+              ${ICONS.check}<span>${escapeHtml(submitting ? t('manage.saving') : t('manage.approveResolve'))}</span>
             </button>
             <button type="button" class="gc-btn gc-btn--danger" data-verify-sendback="${idText}"${submitting ? ' disabled' : ''}>
-              ${ICONS.alert}<span>Send Back</span>
+              ${ICONS.alert}<span>${escapeHtml(t('manage.sendBack'))}</span>
             </button>
           </div>
         </div>`;
@@ -340,23 +343,24 @@ export function createManageView({ navigate } = {}) {
           </span>
         </button>
         <div class="verify-card__badges">
+          ${issue.report_count > 1 ? `<span class="report-count-pill">${escapeHtml(t('issues.reportsCount', { count: formatInt(issue.report_count) }))}</span>` : ''}
           ${statusBadgeFor(issue.status, meta)}
           ${priorityBadgeFor(issue.priority, meta)}
-          ${issue.overdue ? overdueBadge('Overdue') : ''}
+          ${issue.overdue ? overdueBadge() : ''}
         </div>
       </div>
       <div class="verify-card__summary">
         <div class="verify-card__summary-main">
-          ${assignedStaffHtml(issue.assigned_to) || '<span class="assigned-chip">Unassigned</span>'}
+          ${assignedStaffHtml(issue.assigned_to) || `<span class="assigned-chip">${escapeHtml(t('common.unassigned'))}</span>`}
           ${
             resolutionNote
               ? `<p class="verify-card__excerpt">${escapeHtml(truncateText(resolutionNote, 180))}</p>`
-              : '<p class="verify-card__excerpt verify-card__excerpt--empty">No resolution note yet.</p>'
+              : `<p class="verify-card__excerpt verify-card__excerpt--empty">${escapeHtml(t('manage.noResolutionNote'))}</p>`
           }
         </div>
         <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm verify-card__open" data-verify-toggle="${idText}"
           aria-expanded="${expanded}" aria-controls="verify-review-${idText}">
-          ${expanded ? 'Hide review' : 'Review proof & verify'}
+          ${escapeHtml(expanded ? t('manage.hideReview') : t('manage.reviewProof'))}
         </button>
       </div>
       ${expanded ? `<div class="verify-card__review-wrap" id="verify-review-${idText}">${reviewHtml}</div>` : ''}
@@ -383,12 +387,12 @@ export function createManageView({ navigate } = {}) {
     }
 
     if (queueError && queueItems.length === 0) {
-      slot.innerHTML = `<section class="glass-card verify-queue verify-queue--error" aria-label="Verification queue error">
+      slot.innerHTML = `<section class="glass-card verify-queue verify-queue--error" aria-label="${escapeHtml(t('manage.queueEyebrow'))}">
         ${inlineErrorHtml(queueError, {
           error: 'load_failed',
-          detail: 'Unable to load issues awaiting verification. Please try again.',
+          detail: t('manage.queueError'),
         })}
-        <button type="button" class="gc-btn gc-btn--primary gc-btn--sm" data-action="retry-queue">${ICONS.alert}<span>Retry queue</span></button>
+        <button type="button" class="gc-btn gc-btn--primary gc-btn--sm" data-action="retry-queue">${ICONS.alert}<span>${escapeHtml(t('common.retryQueue'))}</span></button>
       </section>`;
       return;
     }
@@ -401,18 +405,18 @@ export function createManageView({ navigate } = {}) {
     slot.innerHTML = `<section class="glass-card verify-queue" aria-labelledby="verify-queue-title">
       <header class="verify-queue__head">
         <div>
-          <p class="verify-queue__eyebrow">Admin verification queue</p>
-          <h2 class="verify-queue__title" id="verify-queue-title">Awaiting Verification
+          <p class="verify-queue__eyebrow">${escapeHtml(t('manage.queueEyebrow'))}</p>
+          <h2 class="verify-queue__title" id="verify-queue-title">${escapeHtml(t('status.awaiting_verification'))}
             <span class="verify-queue__count">${escapeHtml(formatInt(queueItems.length))}</span>
           </h2>
-          <p class="verify-queue__lede">Review each staff resolution note and proof photo, then approve to resolve or send back with a note.</p>
+          <p class="verify-queue__lede">${escapeHtml(t('manage.queueLede'))}</p>
         </div>
       </header>
       ${
         queueError
           ? `<div class="verify-queue__error">${inlineErrorHtml(queueError, {
               error: 'load_failed',
-              detail: 'Could not refresh the verification queue.',
+              detail: t('manage.queueRefreshError'),
             })}</div>`
           : ''
       }
@@ -548,9 +552,12 @@ export function createManageView({ navigate } = {}) {
       }
       showToast(
         approved
-          ? 'Issue approved and marked resolved.'
-          : 'Issue sent back to staff for rework.',
-        { type: approved ? 'success' : 'info', title: approved ? 'Resolved' : 'Sent back' }
+          ? t('manage.approvedToast')
+          : t('manage.sentBackToast'),
+        {
+          type: approved ? 'success' : 'info',
+          title: approved ? t('manage.approvedTitle') : t('manage.sentBackTitle'),
+        }
       );
       renderQueueSlot();
       await Promise.all([loadQueue(), loadList()]);
@@ -590,31 +597,31 @@ export function createManageView({ navigate } = {}) {
     }
 
     slot.innerHTML = `
-      <div class="glass-card filter-bar" role="search" aria-label="Filter managed issues">
+      <div class="glass-card filter-bar" role="search" aria-label="${escapeHtml(t('manage.filterAria'))}">
         <div class="filter-field filter-field--search">
-          <label class="filter-field__label" for="manage-search">Search</label>
-          <input class="gc-input" id="manage-search" type="search" placeholder="Search title, description, detail…"
+          <label class="filter-field__label" for="manage-search">${escapeHtml(t('common.search'))}</label>
+          <input class="gc-input" id="manage-search" type="search" placeholder="${escapeHtml(t('common.searchPlaceholder'))}"
             maxlength="200" autocomplete="off" value="${escapeHtml(filters.q)}" />
         </div>
         <div class="filter-field">
-          <label class="filter-field__label" for="manage-category">Category</label>
+          <label class="filter-field__label" for="manage-category">${escapeHtml(t('common.category'))}</label>
           <select class="gc-select" id="manage-category">
-            ${selectOptionsHtml(meta.categories, filters.category, { placeholder: 'All categories' })}
+            ${selectOptionsHtml(meta.categories, filters.category, { placeholder: t('common.allCategories') })}
           </select>
         </div>
         <div class="filter-field">
-          <label class="filter-field__label" for="manage-location">Location</label>
+          <label class="filter-field__label" for="manage-location">${escapeHtml(t('common.location'))}</label>
           <select class="gc-select" id="manage-location">
-            ${selectOptionsHtml(meta.locations, filters.location_id, { placeholder: 'All locations' })}
+            ${selectOptionsHtml(meta.locations, filters.location_id, { placeholder: t('common.allLocations') })}
           </select>
         </div>
         <div class="filter-field">
-          <label class="filter-field__label" for="manage-status">Status</label>
+          <label class="filter-field__label" for="manage-status">${escapeHtml(t('common.status'))}</label>
           <select class="gc-select" id="manage-status">
-            ${selectOptionsHtml(meta.statuses, filters.status, { placeholder: 'All statuses' })}
+            ${selectOptionsHtml(meta.statuses, filters.status, { placeholder: t('common.allStatuses') })}
           </select>
         </div>
-        <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm filter-clear" data-action="clear-manage-filters"${hasActiveFilters() ? '' : ' disabled'}>Clear filters</button>
+        <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm filter-clear" data-action="clear-manage-filters"${hasActiveFilters() ? '' : ' disabled'}>${escapeHtml(t('common.clearFilters'))}</button>
       </div>
     `;
   }
@@ -637,12 +644,12 @@ export function createManageView({ navigate } = {}) {
     const start = total === 0 ? 0 : (current - 1) * PAGE_SIZE + 1;
     const end = Math.min(total, current * PAGE_SIZE);
     slot.innerHTML = `
-      <nav class="issues-pagination manage-pagination" aria-label="Managed issue pages">
-        <p class="issues-pagination__info">Showing ${escapeHtml(formatInt(start))}–${escapeHtml(formatInt(end))} of ${escapeHtml(formatInt(total))} issues</p>
+      <nav class="issues-pagination manage-pagination" aria-label="${escapeHtml(t('manage.paginationAria'))}">
+        <p class="issues-pagination__info">${escapeHtml(t('common.showingRange', { start: formatInt(start), end: formatInt(end), total: formatInt(total) }))}</p>
         <div class="issues-pagination__controls">
-          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-page="prev"${current <= 1 ? ' disabled' : ''}>${ICONS.arrowLeft}<span>Prev</span></button>
-          <span class="issues-pagination__page">Page ${escapeHtml(formatInt(current))} of ${escapeHtml(formatInt(totalPages))}</span>
-          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-page="next"${current >= totalPages ? ' disabled' : ''}><span>Next</span>${ICONS.arrowRight}</button>
+          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-page="prev"${current <= 1 ? ' disabled' : ''}>${ICONS.arrowLeft}<span>${escapeHtml(t('common.prev'))}</span></button>
+          <span class="issues-pagination__page">${escapeHtml(t('common.pageOf', { current: formatInt(current), total: formatInt(totalPages) }))}</span>
+          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-page="next"${current >= totalPages ? ' disabled' : ''}><span>${escapeHtml(t('common.next'))}</span>${ICONS.arrowRight}</button>
         </div>
       </nav>
     `;
@@ -659,54 +666,54 @@ export function createManageView({ navigate } = {}) {
   function rowHtml(issue) {
     const idText = escapeHtml(issue.id);
     const reporter = issue.reporter || { name: '', role: '' };
-    const location = issue.location_name || issue.location_id || 'Unknown location';
-    const reporterName = reporter.name || 'Campus user';
-    const title = issue.title || 'Untitled issue';
-    const overdue = issue.overdue ? overdueBadge('Overdue') : '';
+    const location = issue.location_name || issue.location_id || t('common.unknownLocation');
+    const reporterName = reporter.name || t('common.campusUser');
+    const title = issue.title || t('common.untitledIssue');
+    const overdue = issue.overdue ? overdueBadge() : '';
     const assignedId = initialStaffId(issue);
-    const actionLabel = issue.status === 'pending' ? 'Assign & Save' : 'Update';
+    const actionLabel = issue.status === 'pending' ? t('manage.assignSave') : t('manage.update');
     return `<tr class="manage-row" data-row-id="${idText}">
-      <td class="manage-cell manage-cell--issue" data-label="Issue">
+      <td class="manage-cell manage-cell--issue" data-label="${escapeHtml(t('manage.colIssue'))}">
         <div class="manage-issue">
           <p class="manage-issue__title">${escapeHtml(title)}</p>
           <p class="manage-issue__loc">${escapeHtml(location)}${issue.location_detail ? ` · ${escapeHtml(issue.location_detail)}` : ''}</p>
-          <div class="manage-issue__meta" data-meta-slot>${statusBadgeFor(issue.status, meta)}${overdue}</div>
+          <div class="manage-issue__meta" data-meta-slot>${issue.report_count > 1 ? `<span class="report-count-pill">${escapeHtml(t('issues.reportsCount', { count: formatInt(issue.report_count) }))}</span>` : ''}${statusBadgeFor(issue.status, meta)}${overdue}</div>
         </div>
       </td>
-      <td class="manage-cell" data-label="Assigned staff">
-        <select class="gc-select manage-select manage-select--staff" data-field="assigned_to_id" aria-label="Assigned staff for ${escapeHtml(title)}">
-          ${selectOptionsHtml(staffOptions(), assignedId, { placeholder: 'Choose staff…' })}
+      <td class="manage-cell" data-label="${escapeHtml(t('manage.colAssignedStaff'))}">
+        <select class="gc-select manage-select manage-select--staff" data-field="assigned_to_id" aria-label="${escapeHtml(t('manage.assignedStaffAria', { title }))}">
+          ${selectOptionsHtml(staffOptions(), assignedId, { placeholder: t('manage.chooseStaff') })}
         </select>
       </td>
-      <td class="manage-cell" data-label="Category">
-        <select class="gc-select manage-select" data-field="category" aria-label="Category for ${escapeHtml(title)}">
+      <td class="manage-cell" data-label="${escapeHtml(t('manage.colCategory'))}">
+        <select class="gc-select manage-select" data-field="category" aria-label="${escapeHtml(t('manage.categoryAria', { title }))}">
           ${selectOptionsHtml(meta.categories, issue.category)}
         </select>
       </td>
-      <td class="manage-cell" data-label="Priority">
-        <select class="gc-select manage-select" data-field="priority" aria-label="Priority for ${escapeHtml(title)}">
+      <td class="manage-cell" data-label="${escapeHtml(t('manage.colPriority'))}">
+        <select class="gc-select manage-select" data-field="priority" aria-label="${escapeHtml(t('manage.priorityAria', { title }))}">
           ${selectOptionsHtml(meta.priorities, issue.priority)}
         </select>
       </td>
-      <td class="manage-cell manage-cell--note" data-label="Note">
-        <input class="gc-input manage-note" type="text" maxlength="500" placeholder="Instruction note (optional)"
-          data-field="note" autocomplete="off" aria-label="Instruction note for ${escapeHtml(title)}" />
+      <td class="manage-cell manage-cell--note" data-label="${escapeHtml(t('manage.colNote'))}">
+        <input class="gc-input manage-note" type="text" maxlength="500" placeholder="${escapeHtml(t('manage.notePlaceholder'))}"
+          data-field="note" autocomplete="off" aria-label="${escapeHtml(t('manage.noteAria', { title }))}" />
       </td>
-      <td class="manage-cell manage-cell--meta" data-label="Reporter / Updated">
+      <td class="manage-cell manage-cell--meta" data-label="${escapeHtml(t('manage.colReporterUpdated'))}">
         <div class="manage-reporter">
           <span class="manage-reporter__name">${escapeHtml(reporterName)}</span>
           ${roleBadge(reporter.role)}
         </div>
         <p class="manage-updated" data-updated-slot>${escapeHtml(formatDateTime(issue.updated_at))}</p>
       </td>
-      <td class="manage-cell manage-cell--action" data-label="Action">
+      <td class="manage-cell manage-cell--action" data-label="${escapeHtml(t('manage.colAction'))}">
         <div class="manage-save-wrap">
           <button type="button" class="gc-btn gc-btn--primary gc-btn--sm" data-save-id="${idText}" disabled>
             ${ICONS.check}<span data-save-label>${escapeHtml(actionLabel)}</span>
           </button>
-          <span class="manage-saved-badge" data-saved-slot role="status" hidden>${ICONS.check}<span>Saved</span></span>
+          <span class="manage-saved-badge" data-saved-slot role="status" hidden>${ICONS.check}<span>${escapeHtml(t('manage.saved'))}</span></span>
         </div>
-        <p class="manage-row-hint" data-row-hint>No changes to save</p>
+        <p class="manage-row-hint" data-row-hint>${escapeHtml(t('manage.noChanges'))}</p>
         <div class="manage-row-error" data-row-error hidden></div>
       </td>
     </tr>`;
@@ -718,12 +725,12 @@ export function createManageView({ navigate } = {}) {
 
     if (!meta || !staff) {
       if (metaError || staffError) {
-        slot.innerHTML = `<section class="glass-card state-card" aria-label="Manage error">
+        slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(t('manage.title'))}">
           ${inlineErrorHtml(metaError || staffError, {
             error: 'load_failed',
-            detail: 'Unable to load filters, staff and issues. Please try again.',
+            detail: t('manage.errMeta'),
           })}
-          <button type="button" class="gc-btn gc-btn--primary" data-action="retry-manage-meta">${ICONS.alert}<span>Retry</span></button>
+          <button type="button" class="gc-btn gc-btn--primary" data-action="retry-manage-meta">${ICONS.alert}<span>${escapeHtml(t('common.retry'))}</span></button>
         </section>`;
       } else {
         slot.innerHTML = `<div class="glass-card manage-table-card manage-table-skeleton" aria-busy="true">${skeletonRowsHtml()}</div>`;
@@ -737,12 +744,12 @@ export function createManageView({ navigate } = {}) {
     }
 
     if (listError) {
-      slot.innerHTML = `<section class="glass-card state-card" aria-label="Manage error">
+      slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(t('manage.title'))}">
         ${inlineErrorHtml(listError, {
           error: 'load_failed',
-          detail: 'Unable to load issues. Please try again.',
+          detail: t('issues.errList'),
         })}
-        <button type="button" class="gc-btn gc-btn--primary" data-action="retry-manage-list">${ICONS.alert}<span>Retry</span></button>
+        <button type="button" class="gc-btn gc-btn--primary" data-action="retry-manage-list">${ICONS.alert}<span>${escapeHtml(t('common.retry'))}</span></button>
       </section>`;
       return;
     }
@@ -754,14 +761,14 @@ export function createManageView({ navigate } = {}) {
 
     if (list.items.length === 0) {
       const filtered = hasActiveFilters();
-      slot.innerHTML = `<section class="glass-card state-card" aria-label="No issues">
+      slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(t('manage.title'))}">
         <span class="state-card__icon" aria-hidden="true">${ICONS.manage}</span>
-        <h2>${filtered ? 'No issues match these filters' : 'No issues to manage'}</h2>
-        <p>${filtered ? 'Try a different search term or clear the filters to see every report.' : 'Reported issues will appear here for triage.'}</p>
+        <h2>${escapeHtml(filtered ? t('issues.emptyFilteredTitle') : t('manage.emptyTitle'))}</h2>
+        <p>${escapeHtml(filtered ? t('issues.emptyFilteredText') : t('manage.emptyText'))}</p>
         ${
           filtered
-            ? `<button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="clear-manage-filters">Clear filters</button>`
-            : `<a class="gc-btn gc-btn--secondary gc-btn--sm" href="#/issues">Open Issues</a>`
+            ? `<button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="clear-manage-filters">${escapeHtml(t('common.clearFilters'))}</button>`
+            : `<a class="gc-btn gc-btn--secondary gc-btn--sm" href="#/issues">${escapeHtml(t('manage.openIssues'))}</a>`
         }
       </section>`;
       return;
@@ -789,16 +796,16 @@ export function createManageView({ navigate } = {}) {
     slot.innerHTML = `<div class="glass-card manage-table-card">
       <div class="manage-table-wrap">
         <table class="manage-table">
-          <caption class="visually-hidden">Issue management table, overdue and high priority first</caption>
+          <caption class="visually-hidden">${escapeHtml(t('manage.tableCaption'))}</caption>
           <thead>
             <tr>
-              <th scope="col">Issue</th>
-              <th scope="col">Assigned Staff</th>
-              <th scope="col">Category</th>
-              <th scope="col">Priority</th>
-              <th scope="col">Note</th>
-              <th scope="col">Reporter / Updated</th>
-              <th scope="col">Action</th>
+              <th scope="col">${escapeHtml(t('manage.colIssue'))}</th>
+              <th scope="col">${escapeHtml(t('manage.colAssignedStaff'))}</th>
+              <th scope="col">${escapeHtml(t('manage.colCategory'))}</th>
+              <th scope="col">${escapeHtml(t('manage.colPriority'))}</th>
+              <th scope="col">${escapeHtml(t('manage.colNote'))}</th>
+              <th scope="col">${escapeHtml(t('manage.colReporterUpdated'))}</th>
+              <th scope="col">${escapeHtml(t('manage.colAction'))}</th>
             </tr>
           </thead>
           <tbody>${list.items.map(rowHtml).join('')}</tbody>
@@ -866,7 +873,7 @@ export function createManageView({ navigate } = {}) {
     const hint = tr.querySelector('[data-row-hint]');
     if (hint) {
       hint.hidden = dirty || row.saved;
-      hint.textContent = 'No changes to save';
+      hint.textContent = t('manage.noChanges');
     }
   }
 
@@ -883,8 +890,8 @@ export function createManageView({ navigate } = {}) {
     const saveBtn = tr.querySelector('[data-save-id]');
     const saveLabel = saveBtn ? saveBtn.querySelector('[data-save-label]') : null;
     if (saveLabel) {
-      const idleLabel = row.issue.status === 'pending' ? 'Assign & Save' : 'Update';
-      saveLabel.textContent = row.saving ? 'Saving…' : idleLabel;
+      const idleLabel = row.issue.status === 'pending' ? t('manage.assignSave') : t('manage.update');
+      saveLabel.textContent = row.saving ? t('manage.saving') : idleLabel;
     }
     if (saveBtn) {
       saveBtn.classList.toggle('is-loading', row.saving);
@@ -899,7 +906,7 @@ export function createManageView({ navigate } = {}) {
       if (row.error) {
         setInlineError(errorBox, row.error, {
           error: 'save_failed',
-          detail: 'Could not save changes. Please try again.',
+          detail: t('manage.saveError'),
         });
       } else {
         clearInlineError(errorBox);
@@ -923,7 +930,7 @@ export function createManageView({ navigate } = {}) {
     const metaSlot = tr.querySelector('[data-meta-slot]');
     if (metaSlot) {
       metaSlot.innerHTML = `${statusBadgeFor(row.issue.status, meta)}${
-        row.issue.overdue === true ? overdueBadge('Overdue') : ''
+        row.issue.overdue === true ? overdueBadge() : ''
       }`;
     }
     const updatedSlot = tr.querySelector('[data-updated-slot]');
@@ -1064,7 +1071,7 @@ export function createManageView({ navigate } = {}) {
     btn.disabled = true;
     btn.setAttribute('aria-busy', 'true');
     const label = btn.querySelector('[data-export-label]');
-    if (label) label.textContent = 'Exporting…';
+    if (label) label.textContent = t('common.exporting');
 
     try {
       const result = await downloadIssuesCsv(manageExportFilters(), {
@@ -1073,21 +1080,24 @@ export function createManageView({ navigate } = {}) {
           const currentLabel = btn.querySelector('[data-export-label]');
           if (!currentLabel) return;
           currentLabel.textContent = total
-            ? `Exporting ${formatInt(Math.min(loaded, total))}/${formatInt(total)}…`
-            : 'Exporting…';
+            ? t('common.exportingProgress', {
+                loaded: formatInt(Math.min(loaded, total)),
+                total: formatInt(total),
+              })
+            : t('common.exporting');
         },
       });
       if (result && result.count > 0) {
-        showToast(
-          `Exported ${formatInt(result.count)} issue${result.count === 1 ? '' : 's'} to CSV`,
-          { type: 'success', title: 'CSV ready' }
-        );
+        showToast(t('common.exportedCount', { count: formatInt(result.count) }), {
+          type: 'success',
+          title: t('common.csvReady'),
+        });
       }
     } catch (err) {
       if (err && err.name !== 'AbortError') {
         const detail =
-          err && err.detail ? err.detail : 'Could not export issues. Please try again.';
-        showToast(detail, { type: 'error', title: 'Export failed' });
+          err && err.detail ? err.detail : t('common.exportFailedDetail');
+        showToast(detail, { type: 'error', title: t('common.exportFailed') });
       }
     } finally {
       btn.dataset.busy = 'false';
@@ -1095,7 +1105,7 @@ export function createManageView({ navigate } = {}) {
         btn.disabled = false;
         btn.removeAttribute('aria-busy');
         const currentLabel = btn.querySelector('[data-export-label]');
-        if (currentLabel) currentLabel.textContent = 'Export CSV';
+        if (currentLabel) currentLabel.textContent = t('common.exportCsv');
       }
     }
   }
@@ -1106,7 +1116,7 @@ export function createManageView({ navigate } = {}) {
     btn.disabled = true;
     btn.setAttribute('aria-busy', 'true');
     const label = btn.querySelector('[data-pdf-label]');
-    if (label) label.textContent = 'Preparing PDF…';
+    if (label) label.textContent = t('common.preparingPdf');
 
     try {
       const [summary, meta] = await Promise.all([getAnalyticsSummary(), getMeta()]);
@@ -1133,8 +1143,8 @@ export function createManageView({ navigate } = {}) {
         const detail =
           err && err.detail
             ? err.detail
-            : 'Could not prepare the audit report. Please try again.';
-        showToast(detail, { type: 'error', title: 'Report failed' });
+            : t('common.auditFailedDetail');
+        showToast(detail, { type: 'error', title: t('common.reportFailed') });
       }
     } finally {
       btn.dataset.busy = 'false';
@@ -1142,7 +1152,7 @@ export function createManageView({ navigate } = {}) {
         btn.disabled = false;
         btn.removeAttribute('aria-busy');
         const currentLabel = btn.querySelector('[data-pdf-label]');
-        if (currentLabel) currentLabel.textContent = 'Audit PDF';
+        if (currentLabel) currentLabel.textContent = t('common.auditPdf');
       }
     }
   }
@@ -1158,19 +1168,19 @@ export function createManageView({ navigate } = {}) {
     const errorHtml = modalError
       ? `<div id="reset-modal-error">${inlineErrorHtml(modalError, {
           error: 'reset_failed',
-          detail: 'Could not reset demo data. Please try again.',
+          detail: t('manage.modalError'),
         })}</div>`
       : '';
     slot.innerHTML = `
       <div class="app-modal-backdrop" data-modal-close></div>
       <section class="app-modal" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
         <span class="app-modal__icon" aria-hidden="true">${ICONS.alert}</span>
-        <h2 class="app-modal__title" id="reset-modal-title">Reset demo data?</h2>
-        <p class="app-modal__text">This restores the original demo issues, staff and accounts across all workflow stages. You will be signed out and need to sign in again.</p>
+        <h2 class="app-modal__title" id="reset-modal-title">${escapeHtml(t('manage.modalTitle'))}</h2>
+        <p class="app-modal__text">${escapeHtml(t('manage.modalText'))}</p>
         ${errorHtml}
         <div class="app-modal__actions">
-          <button type="button" class="gc-btn gc-btn--secondary" data-modal-close${resetting ? ' disabled' : ''}>Cancel</button>
-          <button type="button" class="gc-btn gc-btn--danger" data-reset-confirm${resetting ? ' disabled' : ''}>${resetting ? 'Resetting…' : 'Reset Demo Data'}</button>
+          <button type="button" class="gc-btn gc-btn--secondary" data-modal-close${resetting ? ' disabled' : ''}>${escapeHtml(t('common.cancel'))}</button>
+          <button type="button" class="gc-btn gc-btn--danger" data-reset-confirm${resetting ? ' disabled' : ''}>${escapeHtml(resetting ? t('manage.resetting') : t('manage.resetDemo'))}</button>
         </div>
       </section>
     `;
@@ -1204,7 +1214,7 @@ export function createManageView({ navigate } = {}) {
       modalOpen = false;
       modalError = null;
       clearAuth();
-      showToast('Demo data reset — please sign in again', { type: 'success' });
+      showToast(t('manage.resetToast'), { type: 'success' });
       const modalSlot = root.querySelector('#manage-modal-slot');
       if (modalSlot) modalSlot.innerHTML = '';
       nav('/login', { replace: true });
@@ -1349,6 +1359,59 @@ export function createManageView({ navigate } = {}) {
     renderFilterSlot();
     void loadList();
   }
+
+  // ------------------------------------------- language switch (edits kept)
+  function captureRowDrafts() {
+    const drafts = new Map();
+    root.querySelectorAll('tr[data-row-id]').forEach((tr) => {
+      const key = tr.dataset.rowId;
+      const staffSel = tr.querySelector('[data-field="assigned_to_id"]');
+      const categorySel = tr.querySelector('[data-field="category"]');
+      const prioritySel = tr.querySelector('[data-field="priority"]');
+      const noteInput = tr.querySelector('[data-field="note"]');
+      drafts.set(key, {
+        assigned_to_id: staffSel ? staffSel.value : null,
+        category: categorySel ? categorySel.value : null,
+        priority: prioritySel ? prioritySel.value : null,
+        note: noteInput ? noteInput.value : '',
+      });
+    });
+    return drafts;
+  }
+
+  function restoreRowDrafts(drafts) {
+    if (!drafts || drafts.size === 0) return;
+    for (const [key, draft] of drafts.entries()) {
+      const tr = findRowEl(key);
+      if (!tr) continue;
+      const staffSel = tr.querySelector('[data-field="assigned_to_id"]');
+      const categorySel = tr.querySelector('[data-field="category"]');
+      const prioritySel = tr.querySelector('[data-field="priority"]');
+      const noteInput = tr.querySelector('[data-field="note"]');
+      if (staffSel && draft.assigned_to_id !== null) staffSel.value = draft.assigned_to_id;
+      if (categorySel && draft.category !== null) categorySel.value = draft.category;
+      if (prioritySel && draft.priority !== null) prioritySel.value = draft.priority;
+      if (noteInput) noteInput.value = draft.note || '';
+    }
+    for (const key of rows.keys()) updateRowDirty(key);
+  }
+
+  // Re-render page, verification queue, table and modal in the new language
+  // while keeping unsaved row edits, open review cards, notes and filters.
+  onLangChange(() => {
+    if (!active) return;
+    const scrollTop = root.scrollTop;
+    const rowDrafts = captureRowDrafts();
+    renderPageShell();
+    renderQueueSlot();
+    syncQueueTextareasAfterRender();
+    renderFilterSlot();
+    renderTableArea();
+    restoreRowDrafts(rowDrafts);
+    renderPagination();
+    renderModal();
+    root.scrollTop = scrollTop;
+  });
 
   // ------------------------------------------------------------ events
   root.addEventListener('input', (event) => {

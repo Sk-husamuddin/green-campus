@@ -210,7 +210,7 @@ def find_similar(
                (SELECT COUNT(*) FROM issue_supports s WHERE s.issue_id = i.id)
                    AS support_count
         FROM issues i
-        WHERE i.status != 'resolved'
+        WHERE i.status != 'resolved' AND i.duplicate_of_id IS NULL
         """
     ).fetchall()
 

@@ -306,13 +306,26 @@ export async function getMeta(options = {}) {
 
 // 3. POST /auth/register (public)
 export async function register(payload = {}, options = {}) {
+  // Never forward client-only confirm_password; department is staff-only.
+  const body = {
+    name: payload.name,
+    email: payload.email,
+    password: payload.password,
+    role: payload.role,
+  };
+  if (payload.role === 'staff' && payload.department !== undefined) {
+    body.department = payload.department;
+  }
+  if (payload.admin_code !== undefined) body.admin_code = payload.admin_code;
+  if (payload.campus_id !== undefined) body.campus_id = payload.campus_id;
+
   let result;
   if (USE_MOCK) {
-    result = await runMock(() => mock.register(payload), { on401: 'ignore' });
+    result = await runMock(() => mock.register(body), { on401: 'ignore' });
   } else {
     result = await request('/auth/register', {
       method: 'POST',
-      body: payload,
+      body,
       auth: false,
       on401: 'ignore',
       signal: options.signal,
@@ -338,6 +351,40 @@ export async function login(payload = {}, options = {}) {
   }
   saveAuth(result.token, result.user);
   return result;
+}
+
+// 4a. POST /auth/forgot-password (public)
+export async function forgotPassword(email, options = {}) {
+  const value = typeof email === 'string' ? email : String(email?.email ?? '');
+  if (USE_MOCK) {
+    return runMock(() => mock.forgotPassword({ email: value }), { on401: 'ignore' });
+  }
+  return request('/auth/forgot-password', {
+    method: 'POST',
+    body: { email: value },
+    auth: false,
+    on401: 'ignore',
+    signal: options.signal,
+  });
+}
+
+// 4b. POST /auth/reset-password (public)
+export async function resetPassword(payload = {}, options = {}) {
+  const body = {
+    email: payload.email,
+    code: payload.code,
+    new_password: payload.new_password,
+  };
+  if (USE_MOCK) {
+    return runMock(() => mock.resetPassword(body), { on401: 'ignore' });
+  }
+  return request('/auth/reset-password', {
+    method: 'POST',
+    body,
+    auth: false,
+    on401: 'ignore',
+    signal: options.signal,
+  });
 }
 
 // 5. GET /auth/me

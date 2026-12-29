@@ -287,6 +287,7 @@ def test_meta_has_exact_enum_location_and_sdg_shapes(client: TestClient) -> None
             {"id": "parking", "name": "Parking", "row": 2, "col": 0},
             {"id": "garden", "name": "Garden", "row": 2, "col": 1},
         ],
+        "allowed_email_domains": [],
     }
 
     # Priorities are [{id, label}] objects, never bare strings.

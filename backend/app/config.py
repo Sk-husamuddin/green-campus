@@ -20,6 +20,7 @@ DEFAULT_DB_PATH = "var/app.db"
 DEFAULT_TOKEN_TTL_MINUTES = 1440
 DEFAULT_LLM_MODEL = "openai/gpt-oss-20b"
 DEFAULT_LLM_TIMEOUT_SECONDS = 8.0
+DEFAULT_SMTP_PORT = 587
 DEFAULT_CORS_ORIGINS: tuple[str, ...] = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -41,6 +42,13 @@ class Settings:
     llm_model: str = DEFAULT_LLM_MODEL
     llm_timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS
     cors_origins: tuple[str, ...] = DEFAULT_CORS_ORIGINS
+    allowed_email_domains: tuple[str, ...] = ()
+    demo_reset_preview: bool = False
+    smtp_host: str = ""
+    smtp_port: int = DEFAULT_SMTP_PORT
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
 
     @classmethod
     def from_env(
@@ -64,6 +72,9 @@ class Settings:
         llm_timeout = _env_float(env, "LLM_TIMEOUT_SECONDS", DEFAULT_LLM_TIMEOUT_SECONDS)
         if llm_timeout <= 0:
             raise ValueError("LLM_TIMEOUT_SECONDS must be greater than 0")
+        smtp_port = _env_int(env, "SMTP_PORT", DEFAULT_SMTP_PORT)
+        if smtp_port < 1 or smtp_port > 65535:
+            raise ValueError("SMTP_PORT must be between 1 and 65535")
 
         return cls(
             database_path=database_path,
@@ -75,6 +86,15 @@ class Settings:
             llm_model=(env.get("LLM_MODEL") or DEFAULT_LLM_MODEL).strip() or DEFAULT_LLM_MODEL,
             llm_timeout_seconds=llm_timeout,
             cors_origins=_parse_cors_origins(env.get("CORS_ORIGINS")),
+            allowed_email_domains=parse_allowed_domains(
+                env.get("ALLOWED_EMAIL_DOMAINS")
+            ),
+            demo_reset_preview=_env_bool(env, "DEMO_RESET_PREVIEW", False),
+            smtp_host=(env.get("SMTP_HOST") or "").strip(),
+            smtp_port=smtp_port,
+            smtp_user=(env.get("SMTP_USER") or "").strip(),
+            smtp_password=env.get("SMTP_PASSWORD") or "",
+            smtp_from=(env.get("SMTP_FROM") or "").strip(),
         )
 
 
@@ -107,6 +127,37 @@ def _env_float(env: Mapping[str, str], name: str, default: float) -> float:
         return float(raw)
     except ValueError as exc:
         raise ValueError(f"{name} must be a number") from exc
+
+
+def _env_bool(env: Mapping[str, str], name: str, default: bool = False) -> bool:
+    raw = (env.get(name) or "").strip().lower()
+    if not raw:
+        return default
+    if raw in {"1", "true", "yes", "on"}:
+        return True
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
+def parse_allowed_domains(raw: str | None = None) -> tuple[str, ...]:
+    """Parse comma-separated email domains into normalized exact matches.
+
+    Strips whitespace, removes a leading ``@`` and lowercases each domain.
+    An unset/blank value yields an empty tuple (allowlist disabled).
+    """
+    if raw is None:
+        raw = os.environ.get("ALLOWED_EMAIL_DOMAINS", "")
+    if not raw or not raw.strip():
+        return ()
+    domains: list[str] = []
+    seen: set[str] = set()
+    for part in raw.split(","):
+        domain = part.strip().lstrip("@").strip().lower()
+        if domain and domain not in seen:
+            seen.add(domain)
+            domains.append(domain)
+    return tuple(domains)
 
 
 def _parse_cors_origins(raw: str | None) -> tuple[str, ...]:

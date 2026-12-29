@@ -6,118 +6,126 @@
 // - Protected views: Report Issue, Issues (redirect to Login when signed out)
 // - Staff-only view: My Tasks (hidden + guarded unless user.role === 'staff')
 // - Admin-only view: Manage (hidden + guarded unless user.role === 'admin')
+// - Language switcher in the sidebar footer and More sheet
 // ==================================================================
 import { createRouter } from './router.js';
 import { BRAND_MARK, ICONS } from './icons.js';
 import { AUTH_EVENTS, clearAuth, getStoredUser, getToken } from '../api/client.js';
-import { ROLE_LABELS, escapeHtml, roleBadge, showToast } from '../utils/escape.js';
+import { escapeHtml, roleBadge, showToast } from '../utils/escape.js';
+import { onLangChange, roleLabel, t } from '../i18n/index.js';
+import { langSwitcherHtml } from '../i18n/switcher.js';
 
 const NAV_ROUTES = [
   {
     name: 'globe',
     path: '/globe',
-    label: 'SDG Globe',
-    shortLabel: 'Globe',
+    labelKey: 'nav.globe',
+    shortKey: 'nav.globeShort',
     icon: 'globe',
     viewId: 'view-globe',
     group: 'Explore',
     mobileBar: true,
-    title: 'SDG Globe',
+    titleKey: 'nav.globe',
   },
   {
     name: 'dashboard',
     path: '/dashboard',
-    label: 'Dashboard',
-    shortLabel: 'Dashboard',
+    labelKey: 'nav.dashboard',
+    shortKey: 'nav.dashboardShort',
     icon: 'dashboard',
     viewId: 'view-dashboard',
     group: 'Explore',
     mobileBar: true,
-    title: 'Dashboard',
+    titleKey: 'nav.dashboard',
   },
   {
     name: 'suggestions',
     path: '/suggestions',
-    label: 'Suggestions',
-    shortLabel: 'Suggestions',
+    labelKey: 'nav.suggestions',
+    shortKey: 'nav.suggestionsShort',
     icon: 'suggestions',
     viewId: 'view-suggestions',
     group: 'Explore',
     mobileMore: true,
-    title: 'Suggestions',
+    titleKey: 'nav.suggestions',
   },
   {
     name: 'report',
     path: '/report',
-    label: 'Report Issue',
-    shortLabel: 'Report',
+    labelKey: 'nav.report',
+    shortKey: 'nav.reportShort',
     icon: 'report',
     viewId: 'view-report',
     group: 'Campus',
     requiresAuth: true,
     mobileBar: true,
-    title: 'Report Issue',
+    titleKey: 'nav.report',
   },
   {
     name: 'issues',
     path: '/issues',
-    label: 'Issues',
-    shortLabel: 'Issues',
+    labelKey: 'nav.issues',
+    shortKey: 'nav.issuesShort',
     icon: 'issues',
     viewId: 'view-issues',
     group: 'Campus',
     requiresAuth: true,
     mobileBar: true,
-    title: 'Issues',
+    titleKey: 'nav.issues',
   },
   {
     name: 'tasks',
     path: '/tasks',
-    label: 'My Tasks',
-    shortLabel: 'Tasks',
+    labelKey: 'nav.tasks',
+    shortKey: 'nav.tasksShort',
     icon: 'tasks',
     viewId: 'view-tasks',
     group: 'Staff',
     requiresAuth: true,
     staffOnly: true,
-    badge: 'Staff',
+    badgeKey: 'nav.badgeStaff',
     mobileMore: true,
-    title: 'My Tasks',
+    titleKey: 'nav.tasks',
   },
   {
     name: 'manage',
     path: '/manage',
-    label: 'Manage',
-    shortLabel: 'Manage',
+    labelKey: 'nav.manage',
+    shortKey: 'nav.manageShort',
     icon: 'manage',
     viewId: 'view-manage',
     group: 'Admin',
     adminOnly: true,
-    badge: 'Admin',
+    badgeKey: 'nav.badgeAdmin',
     mobileMore: true,
-    title: 'Manage',
+    titleKey: 'nav.manage',
   },
   {
     name: 'auth',
     path: '/login',
-    label: 'Login',
+    labelKey: 'nav.login',
     icon: 'login',
     viewId: 'view-auth',
     tab: 'login',
-    title: 'Sign in',
+    titleKey: 'auth.signIn',
   },
   {
     name: 'auth',
     path: '/register',
-    label: 'Register',
+    labelKey: 'nav.register',
     icon: 'login',
     viewId: 'view-auth',
     tab: 'register',
-    title: 'Create account',
+    titleKey: 'auth.createAccount',
   },
 ];
 
-const GROUP_ORDER = ['Explore', 'Campus', 'Staff', 'Admin'];
+const GROUP_ORDER = [
+  { name: 'Explore', key: 'nav.group.explore' },
+  { name: 'Campus', key: 'nav.group.campus' },
+  { name: 'Staff', key: 'nav.group.staff' },
+  { name: 'Admin', key: 'nav.group.admin' },
+];
 
 export function createNavigation({
   sceneViews = {},
@@ -135,7 +143,7 @@ export function createNavigation({
     path: `/${name}`,
     viewId,
     hidden: true,
-    title: 'SDG Explorer',
+    titleKey: 'nav.sdgExplorer',
   }));
   const routes = [...NAV_ROUTES, ...sceneRoutes];
   const globeGroupViews = new Set(['globe', ...Object.keys(sceneViews)]);
@@ -152,6 +160,10 @@ export function createNavigation({
   let currentView = 'globe';
   let pendingNotice = null;
   let moreOpen = false;
+
+  function brandName() {
+    return t('brand.name');
+  }
 
   // ------------------------------------------------------ auth helpers
   function currentUser() {
@@ -170,14 +182,21 @@ export function createNavigation({
     return nextPath ? `${path}?next=${encodeURIComponent(nextPath)}` : path;
   }
 
+  function updateDocumentTitle(current) {
+    const title = current?.route?.titleKey ? t(current.route.titleKey) : brandName();
+    const brand = brandName();
+    document.title = title === brand ? title : `${title} · ${brand}`;
+  }
+
   // --------------------------------------------------------- rendering
   function renderSoundButton({ row = false } = {}) {
     const muted = Boolean(sound && typeof sound.isMuted === 'function' && sound.isMuted());
     const className = row ? 'shell-more__link shell-more__sound' : 'shell-sound-btn';
-    return `<button type="button" class="${className}${muted ? ' is-muted' : ''}" data-sound-toggle aria-pressed="${!muted}" aria-label="${muted ? 'Unmute ambient sound' : 'Mute ambient sound'}">
+    const ariaLabel = muted ? t('nav.unmuteSound') : t('nav.muteSound');
+    return `<button type="button" class="${className}${muted ? ' is-muted' : ''}" data-sound-toggle aria-pressed="${!muted}" aria-label="${escapeHtml(ariaLabel)}">
       <span class="shell-sound-icon" data-sound-icon="on" aria-hidden="true">${ICONS.soundOn}</span>
       <span class="shell-sound-icon" data-sound-icon="off" aria-hidden="true">${ICONS.soundOff}</span>
-      <span data-sound-label>${muted ? 'Sound Off' : 'Sound On'}</span>
+      <span data-sound-label>${escapeHtml(muted ? t('nav.soundOff') : t('nav.soundOn'))}</span>
     </button>`;
   }
 
@@ -185,26 +204,28 @@ export function createNavigation({
     if (!user) {
       return `<a href="#/login" class="shell-auth-link" data-auth-link>
         ${ICONS.login}
-        <span>Login / Register</span>
+        <span>${escapeHtml(t('nav.loginRegister'))}</span>
       </a>`;
     }
-    const name = escapeHtml(user.name || 'Campus user');
+    const rawName = user.name || t('common.campusUser');
+    const name = escapeHtml(rawName);
+    const logoutAria = escapeHtml(t('nav.logoutUser', { name: rawName }));
     return `<div class="shell-user">
       <div class="shell-user__info">
         <p class="shell-user__name" title="${name}">${name}</p>
         ${roleBadge(user.role)}
       </div>
-      <button type="button" class="shell-logout-btn" data-action="logout" aria-label="Log out ${name}">Logout</button>
+      <button type="button" class="shell-logout-btn" data-action="logout" aria-label="${logoutAria}">${escapeHtml(t('nav.logout'))}</button>
     </div>`;
   }
 
   function renderSidebarLink(route) {
-    const badge = route.badge
-      ? `<span class="gc-badge gc-badge--role">${escapeHtml(route.badge)}</span>`
+    const badge = route.badgeKey
+      ? `<span class="gc-badge gc-badge--role">${escapeHtml(t(route.badgeKey))}</span>`
       : '';
     return `<a href="#${route.path}" class="shell-nav-btn" data-nav="${escapeHtml(route.name)}">
       ${ICONS[route.icon] || ''}
-      <span class="shell-nav-btn__label">${escapeHtml(route.label)}</span>
+      <span class="shell-nav-btn__label">${escapeHtml(t(route.labelKey))}</span>
       ${badge}
     </a>`;
   }
@@ -212,27 +233,29 @@ export function createNavigation({
   function renderSidebar() {
     if (!sidebarEl) return;
     const user = currentUser();
-    const groupsHtml = GROUP_ORDER.map((groupName) => {
+    sidebarEl.setAttribute('aria-label', t('nav.primaryAria'));
+    const groupsHtml = GROUP_ORDER.map((group) => {
       const items = NAV_ROUTES.filter(
-        (route) => route.group === groupName && canSeeRoute(route, user)
+        (route) => route.group === group.name && canSeeRoute(route, user)
       );
       if (!items.length) return '';
       return `<div class="shell-nav__group">
-        <p class="shell-nav__label">${escapeHtml(groupName)}</p>
+        <p class="shell-nav__label">${escapeHtml(t(group.key))}</p>
         ${items.map(renderSidebarLink).join('')}
       </div>`;
     }).join('');
 
     sidebarEl.innerHTML = `
-      <a class="shell-brand" href="#/globe" aria-label="Green Campus home">
+      <a class="shell-brand" href="#/globe" aria-label="${escapeHtml(t('nav.brandHome'))}">
         ${BRAND_MARK}
         <span class="shell-brand__text">
-          <span class="shell-brand__name">Green Campus</span>
-          <span class="shell-brand__sub">Sustainability hub</span>
+          <span class="shell-brand__name">${escapeHtml(brandName())}</span>
+          <span class="shell-brand__sub">${escapeHtml(t('brand.subtitle'))}</span>
         </span>
       </a>
-      <nav class="shell-nav" aria-label="Campus modules">${groupsHtml}</nav>
+      <nav class="shell-nav" aria-label="${escapeHtml(t('nav.modulesAria'))}">${groupsHtml}</nav>
       <div class="shell-sidebar__footer">
+        <div class="shell-sidebar__lang">${langSwitcherHtml({ variant: 'pine' })}</div>
         ${renderSoundButton()}
         ${renderAccountHtml(user)}
       </div>
@@ -241,47 +264,54 @@ export function createNavigation({
 
   function renderMobileBar() {
     if (!mobileBarEl) return;
+    mobileBarEl.setAttribute('aria-label', t('nav.mobilePrimaryAria'));
     const barItems = NAV_ROUTES.filter((route) => route.mobileBar)
       .map(
         (route) => `<a class="shell-bar__item" href="#${route.path}" data-nav="${escapeHtml(route.name)}">
           ${ICONS[route.icon] || ''}
-          <span>${escapeHtml(route.shortLabel || route.label)}</span>
+          <span>${escapeHtml(t(route.shortKey || route.labelKey))}</span>
         </a>`
       )
       .join('');
 
     mobileBarEl.innerHTML = `${barItems}
-      <button type="button" class="shell-bar__item shell-bar__item--more" data-more-toggle aria-expanded="${moreOpen}" aria-controls="shell-more" aria-label="More options">
+      <button type="button" class="shell-bar__item shell-bar__item--more" data-more-toggle aria-expanded="${moreOpen}" aria-controls="shell-more" aria-label="${escapeHtml(t('nav.moreOptions'))}">
         ${ICONS.more}
-        <span>More</span>
+        <span>${escapeHtml(t('nav.moreShort'))}</span>
       </button>`;
   }
 
   function renderMoreSheet() {
     if (!moreEl) return;
+    moreEl.setAttribute('aria-label', t('nav.moreAria'));
     const user = currentUser();
     const moreRoutes = NAV_ROUTES.filter(
       (route) => route.mobileMore && canSeeRoute(route, user)
     );
     const identity = user
-      ? `${escapeHtml(user.name || 'Campus user')} · ${escapeHtml(ROLE_LABELS[user.role] || user.role)}`
-      : 'Browsing as guest';
+      ? `${escapeHtml(user.name || t('common.campusUser'))} · ${escapeHtml(roleLabel(user.role))}`
+      : escapeHtml(t('nav.guest'));
 
     moreEl.innerHTML = `
       <div class="shell-more__head">
         <div class="shell-more__identity">
-          <p class="shell-more__eyebrow">More</p>
+          <p class="shell-more__eyebrow">${escapeHtml(t('nav.more'))}</p>
           <p class="shell-more__user">${identity}</p>
         </div>
-        <button type="button" class="shell-more__close" data-more-close aria-label="Close menu">${ICONS.close}</button>
+        <button type="button" class="shell-more__close" data-more-close aria-label="${escapeHtml(t('nav.closeMenu'))}">${ICONS.close}</button>
       </div>
-      <nav class="shell-more__list" aria-label="More navigation">
+      <div class="shell-more__lang">
+        <span class="shell-more__lang-label">${escapeHtml(t('lang.label'))}</span>
+        ${langSwitcherHtml({ variant: 'pine' })}
+      </div>
+      <div class="shell-more__divider" aria-hidden="true"></div>
+      <nav class="shell-more__list" aria-label="${escapeHtml(t('nav.moreNavAria'))}">
         ${moreRoutes
           .map(
             (route) => `<a class="shell-more__link" href="#${route.path}" data-nav="${escapeHtml(route.name)}">
               ${ICONS[route.icon] || ''}
-              <span>${escapeHtml(route.label)}</span>
-              ${route.badge ? `<span class="gc-badge gc-badge--role">${escapeHtml(route.badge)}</span>` : ''}
+              <span>${escapeHtml(t(route.labelKey))}</span>
+              ${route.badgeKey ? `<span class="gc-badge gc-badge--role">${escapeHtml(t(route.badgeKey))}</span>` : ''}
             </a>`
           )
           .join('')}
@@ -292,11 +322,11 @@ export function createNavigation({
         user
           ? `<button type="button" class="shell-more__link shell-more__link--danger" data-action="logout">
               ${ICONS.logout}
-              <span>Logout</span>
+              <span>${escapeHtml(t('nav.logout'))}</span>
             </button>`
           : `<a class="shell-more__link" href="#/login" data-auth-link>
               ${ICONS.login}
-              <span>Login / Register</span>
+              <span>${escapeHtml(t('nav.loginRegister'))}</span>
             </a>`
       }
     `;
@@ -361,28 +391,28 @@ export function createNavigation({
     const user = currentUser();
 
     if (route.requiresAuth && !user) {
-      pendingNotice = { type: 'info', text: 'Please sign in to continue.' };
+      pendingNotice = { type: 'info', key: 'notice.loginRequired' };
       return { redirect: withNext('/login', to.path) };
     }
 
     if (route.staffOnly) {
       if (!user) {
-        pendingNotice = { type: 'info', text: 'Sign in with a department staff account to open My Tasks.' };
+        pendingNotice = { type: 'info', key: 'notice.staffSignIn' };
         return { redirect: withNext('/login', to.path) };
       }
       if (user.role !== 'staff') {
-        showToast('Department staff access is required to open My Tasks.', { type: 'warning' });
+        showToast(t('notice.staffRequired'), { type: 'warning' });
         return { redirect: '/dashboard' };
       }
     }
 
     if (route.adminOnly) {
       if (!user) {
-        pendingNotice = { type: 'info', text: 'Sign in with an admin account to open Manage.' };
+        pendingNotice = { type: 'info', key: 'notice.adminSignIn' };
         return { redirect: withNext('/login', to.path) };
       }
       if (user.role !== 'admin') {
-        showToast('Admin access is required to open Manage.', { type: 'warning' });
+        showToast(t('notice.adminRequired'), { type: 'warning' });
         return { redirect: '/dashboard' };
       }
     }
@@ -406,9 +436,7 @@ export function createNavigation({
 
     setMoreOpen(false, { silent: true });
     updateNavState(to);
-
-    const title = to.route?.title || 'Green Campus';
-    document.title = title === 'Green Campus' ? title : `${title} · Green Campus`;
+    updateDocumentTitle(to);
 
     if (typeof onViewChange === 'function') onViewChange(nextView, prevView);
 
@@ -464,7 +492,7 @@ export function createNavigation({
   function handleLogout() {
     setMoreOpen(false, { silent: true });
     clearAuth();
-    showToast('You have been signed out.', { type: 'success' });
+    showToast(t('toast.signedOut'), { type: 'success' });
     const current = router.getCurrent();
     const route = current?.route;
     if (route?.requiresAuth || route?.adminOnly || route?.staffOnly) {
@@ -536,25 +564,30 @@ export function createNavigation({
     renderAll();
   }
 
-  function handleAuthExpired(event) {
-    const notice = event?.detail?.notice || 'Your session has expired. Please sign in again.';
+  function handleAuthExpired() {
+    const key = 'notice.sessionExpired';
     const current = router.getCurrent();
     if (current && current.name === 'auth') {
-      viewHandlers.auth?.showNotice?.(notice);
+      viewHandlers.auth?.showNotice?.(t(key), key);
       return;
     }
     const needsAuth = Boolean(
       current?.route?.requiresAuth || current?.route?.adminOnly || current?.route?.staffOnly
     );
     const nextPath = needsAuth && current ? current.path : '';
-    pendingNotice = { type: 'info', text: notice };
+    pendingNotice = { type: 'info', key };
     navigate(withNext('/login', nextPath), { replace: true });
   }
 
   function handleReset() {
     // POST /reset rotates demo credentials/tokens; client.js already cleared auth.
-    pendingNotice = { type: 'info', text: 'Demo data was reset. Sign in again with a demo account.' };
+    pendingNotice = { type: 'info', key: 'notice.demoReset' };
     navigate('/login', { replace: true });
+  }
+
+  function handleLangChange() {
+    renderAll();
+    if (router) updateDocumentTitle(router.getCurrent());
   }
 
   // ------------------------------------------------------------- init
@@ -570,6 +603,7 @@ export function createNavigation({
   window.addEventListener(AUTH_EVENTS.CHANGE, handleAuthChange);
   window.addEventListener(AUTH_EVENTS.EXPIRED, handleAuthExpired);
   window.addEventListener(AUTH_EVENTS.RESET, handleReset);
+  const offLang = onLangChange(handleLangChange);
 
   renderAll();
 
@@ -588,6 +622,7 @@ export function createNavigation({
     closeMore: () => setMoreOpen(false, { silent: true }),
     destroy() {
       router.destroy();
+      offLang();
       document.removeEventListener('click', handleDocumentClick);
       document.removeEventListener('keydown', handleDocumentKeydown, true);
       window.removeEventListener(AUTH_EVENTS.CHANGE, handleAuthChange);

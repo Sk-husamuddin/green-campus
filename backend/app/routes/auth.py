@@ -6,7 +6,16 @@ import sqlite3
 from fastapi import APIRouter, Depends, Request
 
 from app.deps import CurrentUser, get_current_user, get_db
-from app.schemas import AuthResponse, LoginRequest, RegisterRequest, User
+from app.schemas import (
+    AuthResponse,
+    ForgotPasswordRequest,
+    ForgotPasswordResponse,
+    LoginRequest,
+    RegisterRequest,
+    ResetPasswordRequest,
+    ResetPasswordResponse,
+    User,
+)
 from app.services import auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -40,4 +49,25 @@ def me(current_user: CurrentUser = Depends(get_current_user)) -> User:
         email=current_user.email,
         role=current_user.role,
         department=current_user.department,
+        campus_id=current_user.campus_id,
     )
+
+
+@router.post("/forgot-password", response_model=ForgotPasswordResponse)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> ForgotPasswordResponse:
+    settings = request.app.state.settings
+    return auth_service.forgot_password(conn, settings, payload)
+
+
+@router.post("/reset-password", response_model=ResetPasswordResponse)
+def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    conn: sqlite3.Connection = Depends(get_db),
+) -> ResetPasswordResponse:
+    settings = request.app.state.settings
+    return auth_service.reset_password(conn, settings, payload)

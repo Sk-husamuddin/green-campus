@@ -19,6 +19,7 @@ import {
   clearInlineError,
   showToast,
 } from '../utils/escape.js';
+import { onLangChange, t } from '../i18n/index.js';
 import {
   buildIssueReceiptHtml,
   downloadIssuesCsv,
@@ -96,6 +97,8 @@ function normalizeSummary(raw) {
     support_count: safeCount(src.support_count),
     supported_by_me: src.supported_by_me === true,
     has_photo: src.has_photo === true,
+    report_count: Math.max(1, safeCount(src.report_count) || 1),
+    duplicate_reports_count: safeCount(src.duplicate_reports_count),
     assigned_to: assignedTo,
     resolution_note: typeof src.resolution_note === 'string' ? src.resolution_note : '',
     has_resolution_photo: src.has_resolution_photo === true,
@@ -130,12 +133,28 @@ function normalizeDetail(raw, fallbackId) {
     /^data:image\/(jpeg|png|webp);base64,/i.test(src.resolution_photo)
       ? src.resolution_photo
       : null;
+  const duplicateReports = Array.isArray(src.duplicate_reports)
+    ? src.duplicate_reports
+        .filter((entry) => entry && typeof entry === 'object')
+        .map((entry) => ({
+          id: entry.id,
+          title: typeof entry.title === 'string' ? entry.title : '',
+          description: typeof entry.description === 'string' ? entry.description : '',
+          location_detail: typeof entry.location_detail === 'string' ? entry.location_detail : '',
+          reporter_name: typeof entry.reporter_name === 'string' ? entry.reporter_name : '',
+          reporter_role: typeof entry.reporter_role === 'string' ? entry.reporter_role : '',
+          has_photo: entry.has_photo === true,
+          created_at: typeof entry.created_at === 'string' ? entry.created_at : '',
+        }))
+    : [];
   return {
     ...base,
     id: base.id === null ? fallbackId : base.id,
     photo,
     resolution_photo: resolutionPhoto,
     history,
+    duplicate_reports: duplicateReports,
+    merged_duplicate: src.merged_duplicate === true,
   };
 }
 
@@ -218,12 +237,12 @@ export function createIssuesView({ navigate } = {}) {
     return `
       <header class="page-head">
         <div class="page-head__text">
-          <p class="page-eyebrow">Campus issue tracker</p>
-          <h1 class="page-heading">Issues</h1>
-          <p class="page-lede">Browse reported campus issues, filter by category or status, and support the fixes you care about.</p>
+          <p class="page-eyebrow">${escapeHtml(t('issues.eyebrow'))}</p>
+          <h1 class="page-heading">${escapeHtml(t('issues.title'))}</h1>
+          <p class="page-lede">${escapeHtml(t('issues.lede'))}</p>
         </div>
         <div class="page-actions">
-          <a class="gc-btn gc-btn--primary" href="#/report">${ICONS.report}<span>Report an issue</span></a>
+          <a class="gc-btn gc-btn--primary" href="#/report">${ICONS.report}<span>${escapeHtml(t('common.reportAnIssue'))}</span></a>
         </div>
       </header>
     `;
@@ -259,47 +278,47 @@ export function createIssuesView({ navigate } = {}) {
     }
 
     slot.innerHTML = `
-      <div class="glass-card filter-bar" role="search" aria-label="Filter issues">
+      <div class="glass-card filter-bar" role="search" aria-label="${escapeHtml(t('issues.filtersAria'))}">
         <div class="filter-field filter-field--search">
-          <label class="filter-field__label" for="issues-search">Search</label>
-          <input class="gc-input" id="issues-search" type="search" placeholder="Search title, description, detail…"
+          <label class="filter-field__label" for="issues-search">${escapeHtml(t('common.search'))}</label>
+          <input class="gc-input" id="issues-search" type="search" placeholder="${escapeHtml(t('common.searchPlaceholder'))}"
             maxlength="200" autocomplete="off" value="${escapeHtml(filters.q)}" />
         </div>
         <div class="filter-field">
-          <label class="filter-field__label" for="issues-category">Category</label>
+          <label class="filter-field__label" for="issues-category">${escapeHtml(t('common.category'))}</label>
           <select class="gc-select" id="issues-category">
-            ${selectOptionsHtml(meta.categories, filters.category, { placeholder: 'All categories' })}
+            ${selectOptionsHtml(meta.categories, filters.category, { placeholder: t('common.allCategories') })}
           </select>
         </div>
         <div class="filter-field">
-          <label class="filter-field__label" for="issues-location">Location</label>
+          <label class="filter-field__label" for="issues-location">${escapeHtml(t('common.location'))}</label>
           <select class="gc-select" id="issues-location">
-            ${selectOptionsHtml(meta.locations, filters.location_id, { placeholder: 'All locations' })}
+            ${selectOptionsHtml(meta.locations, filters.location_id, { placeholder: t('common.allLocations') })}
           </select>
         </div>
         <div class="filter-field">
-          <label class="filter-field__label" for="issues-status">Status</label>
+          <label class="filter-field__label" for="issues-status">${escapeHtml(t('common.status'))}</label>
           <select class="gc-select" id="issues-status">
-            ${selectOptionsHtml(meta.statuses, filters.status, { placeholder: 'All statuses' })}
+            ${selectOptionsHtml(meta.statuses, filters.status, { placeholder: t('common.allStatuses') })}
           </select>
         </div>
         <div class="filter-field filter-field--sort">
-          <label class="filter-field__label" for="issues-sort">Sort</label>
+          <label class="filter-field__label" for="issues-sort">${escapeHtml(t('issues.sort'))}</label>
           <select class="gc-select" id="issues-sort">
-            <option value="newest"${filters.sort === 'newest' ? ' selected' : ''}>Newest first</option>
-            <option value="priority"${filters.sort === 'priority' ? ' selected' : ''}>Priority first</option>
+            <option value="newest"${filters.sort === 'newest' ? ' selected' : ''}>${escapeHtml(t('issues.sortNewest'))}</option>
+            <option value="priority"${filters.sort === 'priority' ? ' selected' : ''}>${escapeHtml(t('issues.sortPriority'))}</option>
           </select>
         </div>
         <div class="filter-field filter-field--toggle">
-          <span class="filter-field__label">Scope</span>
+          <span class="filter-field__label">${escapeHtml(t('issues.scope'))}</span>
           <label class="filter-check" for="issues-mine">
             <input type="checkbox" id="issues-mine"${filters.mine ? ' checked' : ''} />
-            <span>My reports</span>
+            <span>${escapeHtml(t('issues.myReports'))}</span>
           </label>
         </div>
         <div class="filter-bar__actions">
-          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="export-csv"${exportingCsv ? ' disabled aria-busy="true"' : ''}>${ICONS.download}<span data-export-label>${exportingCsv ? 'Exporting…' : 'Export CSV'}</span></button>
-          <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm filter-clear" data-action="clear-filters"${hasActiveFilters() ? '' : ' disabled'}>Clear filters</button>
+          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="export-csv"${exportingCsv ? ' disabled aria-busy="true"' : ''}>${ICONS.download}<span data-export-label>${escapeHtml(exportingCsv ? t('common.exporting') : t('common.exportCsv'))}</span></button>
+          <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm filter-clear" data-action="clear-filters"${hasActiveFilters() ? '' : ' disabled'}>${escapeHtml(t('common.clearFilters'))}</button>
         </div>
       </div>
     `;
@@ -314,18 +333,19 @@ export function createIssuesView({ navigate } = {}) {
     const idText = escapeHtml(issue.id);
     const supported = issue.supported_by_me === true;
     const count = formatInt(issue.support_count);
-    const reporterName = issue.reporter?.name || 'Campus user';
+    const reporterName = issue.reporter?.name || t('common.campusUser');
     const role = issue.reporter?.role || '';
-    const location = issue.location_name || issue.location_id || 'Unknown location';
+    const location = issue.location_name || issue.location_id || t('common.unknownLocation');
     const snippet = truncateText(issue.description);
     const sdgsHtml = sdgChipsHtml(issue.sdgs);
     return `<article class="glass-card issue-card" data-issue-card="${idText}">
       <div class="issue-card__top">
-        <button type="button" class="issue-card__link" data-open-issue="${idText}">${escapeHtml(issue.title || 'Untitled issue')}</button>
+        <button type="button" class="issue-card__link" data-open-issue="${idText}">${escapeHtml(issue.title || t('common.untitledIssue'))}</button>
         <div class="issue-card__badges">
+          ${issue.report_count > 1 ? `<span class="report-count-pill">${escapeHtml(t('issues.reportsCount', { count: formatInt(issue.report_count) }))}</span>` : ''}
           ${priorityBadgeFor(issue.priority, meta)}
           ${statusBadgeFor(issue.status, meta)}
-          ${issue.overdue === true ? overdueBadge('Overdue') : ''}
+          ${issue.overdue === true ? overdueBadge() : ''}
         </div>
       </div>
       <p class="issue-card__location">
@@ -337,7 +357,7 @@ export function createIssuesView({ navigate } = {}) {
         ${sdgsHtml}
         ${assignedStaffHtml(issue.assigned_to)}
         ${issue.has_photo ? photoFlagHtml() : ''}
-        ${issue.has_resolution_photo ? photoFlagHtml('Includes a resolution proof photo') : ''}
+        ${issue.has_resolution_photo ? photoFlagHtml(t('issues.photoProofIncluded')) : ''}
       </div>
       ${snippet ? `<p class="issue-card__desc">${escapeHtml(snippet)}</p>` : ''}
       <div class="issue-card__foot">
@@ -348,7 +368,7 @@ export function createIssuesView({ navigate } = {}) {
         </div>
         <button type="button" class="gc-btn gc-btn--sm support-btn${supported ? ' is-supported' : ''}"
           data-support-id="${idText}" aria-pressed="${supported}"${supported ? ' disabled' : ''}>
-          ${ICONS.check}<span>Me too · ${escapeHtml(count)}</span>
+          ${ICONS.check}<span>${escapeHtml(t('common.meToo'))} · ${escapeHtml(count)}</span>
         </button>
       </div>
     </article>`;
@@ -360,12 +380,12 @@ export function createIssuesView({ navigate } = {}) {
 
     if (!meta) {
       if (metaError) {
-        slot.innerHTML = `<section class="glass-card state-card" aria-label="Issues error">
+        slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(t('issues.title'))}">
           ${inlineErrorHtml(metaError, {
             error: 'load_failed',
-            detail: 'Unable to load filters and issues. Please try again.',
+            detail: t('issues.errMeta'),
           })}
-          <button type="button" class="gc-btn gc-btn--primary" data-action="retry-meta">${ICONS.alert}<span>Retry</span></button>
+          <button type="button" class="gc-btn gc-btn--primary" data-action="retry-meta">${ICONS.alert}<span>${escapeHtml(t('common.retry'))}</span></button>
         </section>`;
       } else {
         slot.innerHTML = `<div class="issue-list" aria-busy="true">${skeletonCardsHtml()}</div>`;
@@ -379,12 +399,12 @@ export function createIssuesView({ navigate } = {}) {
     }
 
     if (listError) {
-      slot.innerHTML = `<section class="glass-card state-card" aria-label="Issues error">
+      slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(t('issues.title'))}">
         ${inlineErrorHtml(listError, {
           error: 'load_failed',
-          detail: 'Unable to load issues. Please try again.',
+          detail: t('issues.errList'),
         })}
-        <button type="button" class="gc-btn gc-btn--primary" data-action="retry-list">${ICONS.alert}<span>Retry</span></button>
+        <button type="button" class="gc-btn gc-btn--primary" data-action="retry-list">${ICONS.alert}<span>${escapeHtml(t('common.retry'))}</span></button>
       </section>`;
       return;
     }
@@ -396,14 +416,14 @@ export function createIssuesView({ navigate } = {}) {
 
     if (list.items.length === 0) {
       const filtered = hasActiveFilters();
-      slot.innerHTML = `<section class="glass-card state-card" aria-label="No issues">
+      slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(t('issues.title'))}">
         <span class="state-card__icon" aria-hidden="true">${ICONS.issues}</span>
-        <h2>${filtered ? 'No issues match these filters' : 'No issues reported yet'}</h2>
-        <p>${filtered ? 'Try a different search term or clear the filters to see every report.' : 'Be the first to report a campus sustainability issue.'}</p>
+        <h2>${escapeHtml(filtered ? t('issues.emptyFilteredTitle') : t('issues.emptyTitle'))}</h2>
+        <p>${escapeHtml(filtered ? t('issues.emptyFilteredText') : t('issues.emptyText'))}</p>
         ${
           filtered
-            ? `<button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="clear-filters">Clear filters</button>`
-            : `<a class="gc-btn gc-btn--primary gc-btn--sm" href="#/report">${ICONS.report}<span>Report an issue</span></a>`
+            ? `<button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="clear-filters">${escapeHtml(t('common.clearFilters'))}</button>`
+            : `<a class="gc-btn gc-btn--primary gc-btn--sm" href="#/report">${ICONS.report}<span>${escapeHtml(t('common.reportAnIssue'))}</span></a>`
         }
       </section>`;
       return;
@@ -425,12 +445,12 @@ export function createIssuesView({ navigate } = {}) {
     const start = total === 0 ? 0 : (current - 1) * PAGE_SIZE + 1;
     const end = Math.min(total, current * PAGE_SIZE);
     slot.innerHTML = `
-      <nav class="issues-pagination" aria-label="Issue pages">
-        <p class="issues-pagination__info">Showing ${escapeHtml(formatInt(start))}–${escapeHtml(formatInt(end))} of ${escapeHtml(formatInt(total))} issues</p>
+      <nav class="issues-pagination" aria-label="${escapeHtml(t('issues.paginationAria'))}">
+        <p class="issues-pagination__info">${escapeHtml(t('common.showingRange', { start: formatInt(start), end: formatInt(end), total: formatInt(total) }))}</p>
         <div class="issues-pagination__controls">
-          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-page="prev"${current <= 1 ? ' disabled' : ''}>${ICONS.arrowLeft}<span>Prev</span></button>
-          <span class="issues-pagination__page">Page ${escapeHtml(formatInt(current))} of ${escapeHtml(formatInt(totalPages))}</span>
-          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-page="next"${current >= totalPages ? ' disabled' : ''}><span>Next</span>${ICONS.arrowRight}</button>
+          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-page="prev"${current <= 1 ? ' disabled' : ''}>${ICONS.arrowLeft}<span>${escapeHtml(t('common.prev'))}</span></button>
+          <span class="issues-pagination__page">${escapeHtml(t('common.pageOf', { current: formatInt(current), total: formatInt(totalPages) }))}</span>
+          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-page="next"${current >= totalPages ? ' disabled' : ''}><span>${escapeHtml(t('common.next'))}</span>${ICONS.arrowRight}</button>
         </div>
       </nav>
     `;
@@ -560,7 +580,7 @@ export function createIssuesView({ navigate } = {}) {
   async function handleExportCsv() {
     if (exportingCsv) return;
     exportingCsv = true;
-    setExportButtonState(true, 'Exporting…');
+    setExportButtonState(true, t('common.exporting'));
 
     try {
       const result = await downloadIssuesCsv(activeExportFilters(), {
@@ -570,24 +590,27 @@ export function createIssuesView({ navigate } = {}) {
           const label = btn ? btn.querySelector('[data-export-label]') : null;
           if (!label) return;
           label.textContent = total
-            ? `Exporting ${formatInt(Math.min(loaded, total))}/${formatInt(total)}…`
-            : 'Exporting…';
+            ? t('common.exportingProgress', {
+                loaded: formatInt(Math.min(loaded, total)),
+                total: formatInt(total),
+              })
+            : t('common.exporting');
         },
       });
       if (result && result.count > 0) {
-        showToast(
-          `Exported ${formatInt(result.count)} issue${result.count === 1 ? '' : 's'} to CSV`,
-          { type: 'success', title: 'CSV ready' }
-        );
+        showToast(t('common.exportedCount', { count: formatInt(result.count) }), {
+          type: 'success',
+          title: t('common.csvReady'),
+        });
       }
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       const detail =
-        err && err.detail ? err.detail : 'Could not export issues. Please try again.';
-      showToast(detail, { type: 'error', title: 'Export failed' });
+        err && err.detail ? err.detail : t('common.exportFailedDetail');
+      showToast(detail, { type: 'error', title: t('common.exportFailed') });
     } finally {
       exportingCsv = false;
-      setExportButtonState(false, 'Export CSV');
+      setExportButtonState(false, t('common.exportCsv'));
     }
   }
 
@@ -597,7 +620,7 @@ export function createIssuesView({ navigate } = {}) {
     buttons.forEach((btn) => {
       if (String(btn.dataset.supportId) !== String(id)) return;
       const label = btn.querySelector('span');
-      if (label) label.textContent = `Me too · ${formatInt(count)}`;
+      if (label) label.textContent = `${t('common.meToo')} · ${formatInt(count)}`;
       btn.classList.toggle('is-supported', supported);
       btn.setAttribute('aria-pressed', String(supported));
       btn.disabled = supported;
@@ -624,7 +647,7 @@ export function createIssuesView({ navigate } = {}) {
     const previousText = label ? label.textContent : '';
     btn.dataset.busy = 'true';
     btn.disabled = true;
-    if (label) label.textContent = 'Supporting…';
+    if (label) label.textContent = t('common.supporting');
 
     try {
       const result = await supportIssue(id);
@@ -646,7 +669,7 @@ export function createIssuesView({ navigate } = {}) {
       btn.disabled = false;
       if (label) label.textContent = previousText;
       if (err && err.name === 'AbortError') return;
-      const detail = err && err.detail ? err.detail : 'Could not add your support. Please try again.';
+      const detail = err && err.detail ? err.detail : t('issues.errSupport');
       showToast(detail, { type: err && err.status === 409 ? 'warning' : 'error' });
     }
   }
@@ -658,13 +681,13 @@ export function createIssuesView({ navigate } = {}) {
       return found ? found.label : fallback;
     };
     const steps = [
-      { id: 'pending', label: labelFor('pending', 'Pending') },
-      { id: 'in_progress', label: 'Assigned / In Progress' },
+      { id: 'pending', label: labelFor('pending', t('status.pending')) },
+      { id: 'in_progress', label: t('issues.stepperInProgress') },
       {
         id: 'awaiting_verification',
-        label: labelFor('awaiting_verification', 'Awaiting Verification'),
+        label: labelFor('awaiting_verification', t('status.awaiting_verification')),
       },
-      { id: 'resolved', label: labelFor('resolved', 'Resolved') },
+      { id: 'resolved', label: labelFor('resolved', t('status.resolved')) },
     ];
     let currentIndex = steps.findIndex((step) => step.id === status);
     if (currentIndex < 0) currentIndex = 0;
@@ -696,24 +719,25 @@ export function createIssuesView({ navigate } = {}) {
     let button = '';
     let note = '';
 
+    const meTooLabel = `${escapeHtml(t('common.meToo'))} · ${escapeHtml(formatInt(count))}`;
     if (supported) {
-      button = `<button type="button" class="gc-btn gc-btn--green support-btn is-supported" disabled aria-pressed="true">${ICONS.check}<span>Supported</span></button>`;
-      note = 'You already support this issue.';
+      button = `<button type="button" class="gc-btn gc-btn--green support-btn is-supported" disabled aria-pressed="true">${ICONS.check}<span>${escapeHtml(t('common.supported'))}</span></button>`;
+      note = t('issues.youSupport');
     } else if (isOwn) {
-      button = `<button type="button" class="gc-btn gc-btn--secondary support-btn" disabled aria-pressed="false">${ICONS.check}<span>Me too · ${escapeHtml(formatInt(count))}</span></button>`;
-      note = "You can't support your own report.";
+      button = `<button type="button" class="gc-btn gc-btn--secondary support-btn" disabled aria-pressed="false">${ICONS.check}<span>${meTooLabel}</span></button>`;
+      note = t('issues.ownReport');
     } else if (isResolved) {
-      button = `<button type="button" class="gc-btn gc-btn--secondary support-btn" disabled aria-pressed="false">${ICONS.check}<span>Me too · ${escapeHtml(formatInt(count))}</span></button>`;
-      note = "Resolved issues can't be supported.";
+      button = `<button type="button" class="gc-btn gc-btn--secondary support-btn" disabled aria-pressed="false">${ICONS.check}<span>${meTooLabel}</span></button>`;
+      note = t('issues.resolvedNoSupport');
     } else {
-      button = `<button type="button" class="gc-btn gc-btn--primary support-btn" data-drawer-support="${escapeHtml(issue.id)}" aria-pressed="false"${drawer.supportLoading ? ' disabled' : ''}>${ICONS.check}<span>${drawer.supportLoading ? 'Adding support…' : `Me too · ${escapeHtml(formatInt(count))}`}</span></button>`;
-      note = 'Add your voice to help prioritise this fix.';
+      button = `<button type="button" class="gc-btn gc-btn--primary support-btn" data-drawer-support="${escapeHtml(issue.id)}" aria-pressed="false"${drawer.supportLoading ? ' disabled' : ''}>${ICONS.check}<span>${escapeHtml(drawer.supportLoading ? t('common.addingSupport') : `${t('common.meToo')} · ${formatInt(count)}`)}</span></button>`;
+      note = t('issues.supportPrompt');
     }
 
     const errorHtml = drawer.supportError
       ? inlineErrorHtml(drawer.supportError, {
           error: 'support_failed',
-          detail: 'Could not add your support. Please try again.',
+          detail: t('issues.errSupport'),
         })
       : '';
     return `${button}
@@ -724,13 +748,13 @@ export function createIssuesView({ navigate } = {}) {
   function drawerHistoryHtml(history) {
     const entries = Array.isArray(history) ? history : [];
     if (entries.length === 0) {
-      return `<p class="chart-empty">No history entries yet.</p>`;
+      return `<p class="chart-empty">${escapeHtml(t('issues.noHistory'))}</p>`;
     }
     return `<ol class="timeline">
       ${entries
         .map((entry) => {
           const note = typeof entry.note === 'string' ? entry.note.trim() : '';
-          const byName = entry.by_name || 'Campus team';
+          const byName = entry.by_name || t('common.campusTeam');
           return `<li class="timeline__item">
             <span class="timeline__dot" aria-hidden="true"></span>
             <div class="timeline__content">
@@ -739,7 +763,7 @@ export function createIssuesView({ navigate } = {}) {
                 <time datetime="${escapeHtml(entry.at)}">${escapeHtml(formatDateTime(entry.at))}</time>
               </div>
               ${note ? `<p class="timeline__note">${escapeHtml(note)}</p>` : ''}
-              <p class="timeline__by">by ${escapeHtml(byName)}</p>
+              <p class="timeline__by">${escapeHtml(t('issues.by', { name: byName }))}</p>
             </div>
           </li>`;
         })
@@ -748,11 +772,11 @@ export function createIssuesView({ navigate } = {}) {
   }
 
   function drawerDetailHtml(issue) {
-    const location = issue.location_name || issue.location_id || 'Unknown location';
-    const reporterName = issue.reporter?.name || 'Campus user';
+    const location = issue.location_name || issue.location_id || t('common.unknownLocation');
+    const reporterName = issue.reporter?.name || t('common.campusUser');
     const role = issue.reporter?.role || '';
     const photoHtml = issue.photo
-      ? `<div class="issue-detail__photo"><img data-detail-photo alt="Photo attached to this issue" /></div>`
+      ? `<div class="issue-detail__photo"><img data-detail-photo alt="${escapeHtml(t('issues.detailPhotoAlt'))}" /></div>`
       : '';
     const resolutionNote = typeof issue.resolution_note === 'string' ? issue.resolution_note.trim() : '';
     const hasResolution =
@@ -760,21 +784,24 @@ export function createIssuesView({ navigate } = {}) {
       Boolean(issue.resolution_photo) ||
       Boolean(issue.submitted_at) ||
       Boolean(issue.verified_by);
+    const verifiedDate = issue.resolved_at
+      ? ` <time datetime="${escapeHtml(issue.resolved_at)}">${escapeHtml(formatDateTime(issue.resolved_at))}</time>`
+      : '';
     const resolutionHtml = hasResolution
       ? `<section class="issue-detail__section issue-detail__resolution" aria-labelledby="issue-detail-resolution-title">
-          <h3 id="issue-detail-resolution-title">Staff Resolution</h3>
-          ${resolutionNote ? `<p class="issue-detail__desc">${escapeHtml(resolutionNote)}</p>` : '<p class="issue-detail__meta-line">No resolution note provided.</p>'}
-          ${issue.submitted_at ? `<p class="issue-detail__meta-line">Submitted for verification <time datetime="${escapeHtml(issue.submitted_at)}">${escapeHtml(formatDateTime(issue.submitted_at))}</time></p>` : ''}
+          <h3 id="issue-detail-resolution-title">${escapeHtml(t('issues.resolutionTitle'))}</h3>
+          ${resolutionNote ? `<p class="issue-detail__desc">${escapeHtml(resolutionNote)}</p>` : `<p class="issue-detail__meta-line">${escapeHtml(t('issues.noResolutionNote'))}</p>`}
+          ${issue.submitted_at ? `<p class="issue-detail__meta-line">${escapeHtml(t('issues.submittedForVerification'))} <time datetime="${escapeHtml(issue.submitted_at)}">${escapeHtml(formatDateTime(issue.submitted_at))}</time></p>` : ''}
           ${
             issue.resolution_photo
-              ? `<div class="issue-detail__proof"><img data-detail-resolution-photo alt="Staff resolution proof photo" /></div>`
+              ? `<div class="issue-detail__proof"><img data-detail-resolution-photo alt="${escapeHtml(t('issues.proofAlt'))}" /></div>`
               : issue.has_resolution_photo
-                ? `<p class="issue-detail__meta-line">Proof photo attached.</p>`
+                ? `<p class="issue-detail__meta-line">${escapeHtml(t('issues.proofAttached'))}</p>`
                 : ''
           }
           ${
             issue.verified_by
-              ? `<p class="issue-detail__verified">${ICONS.check}<span>Verified by <strong>${escapeHtml(issue.verified_by.name)}</strong>${issue.resolved_at ? ` on <time datetime="${escapeHtml(issue.resolved_at)}">${escapeHtml(formatDateTime(issue.resolved_at))}</time>` : ''}</span></p>`
+              ? `<p class="issue-detail__verified">${ICONS.check}<span>${escapeHtml(t('issues.verifiedBy'))} <strong>${escapeHtml(issue.verified_by.name)}</strong>${issue.resolved_at ? ` ${escapeHtml(t('issues.on'))}${verifiedDate}` : ''}</span></p>`
               : ''
           }
         </section>`
@@ -785,57 +812,80 @@ export function createIssuesView({ navigate } = {}) {
         ${categoryBadgeFor(issue.category, meta)}
         ${priorityBadgeFor(issue.priority, meta)}
         ${statusBadgeFor(issue.status, meta)}
-        ${issue.overdue === true ? overdueBadge('Overdue') : ''}
+        ${issue.overdue === true ? overdueBadge() : ''}
       </div>
       ${issue.sdgs.length ? `<div class="sdg-chips issue-detail__sdgs">${sdgChipsHtml(issue.sdgs)}</div>` : ''}
       <dl class="issue-meta">
         <div class="issue-meta__row">
-          <dt>Location</dt>
+          <dt>${escapeHtml(t('common.location'))}</dt>
           <dd>${escapeHtml(location)}${issue.location_detail ? `<span class="issue-meta__detail">${escapeHtml(issue.location_detail)}</span>` : ''}</dd>
         </div>
         <div class="issue-meta__row">
-          <dt>Reporter</dt>
+          <dt>${escapeHtml(t('issues.reporter'))}</dt>
           <dd><span>${escapeHtml(reporterName)}</span> ${roleBadge(role)}</dd>
         </div>
         <div class="issue-meta__row">
-          <dt>Assigned to</dt>
-          <dd>${issue.assigned_to ? assignedStaffHtml(issue.assigned_to) : '<span class="issue-meta__muted">Unassigned</span>'}</dd>
+          <dt>${escapeHtml(t('common.assignedTo'))}</dt>
+          <dd>${issue.assigned_to ? assignedStaffHtml(issue.assigned_to) : `<span class="issue-meta__muted">${escapeHtml(t('common.unassigned'))}</span>`}</dd>
         </div>
         ${
           issue.verified_by
             ? `<div class="issue-meta__row">
-                <dt>Verified by</dt>
-                <dd><span>${escapeHtml(issue.verified_by.name)}</span> <span class="issue-meta__muted">Admin</span></dd>
+                <dt>${escapeHtml(t('issues.verifiedBy'))}</dt>
+                <dd><span>${escapeHtml(issue.verified_by.name)}</span> <span class="issue-meta__muted">${escapeHtml(t('common.admin'))}</span></dd>
               </div>`
             : ''
         }
         <div class="issue-meta__row">
-          <dt>Reported</dt>
+          <dt>${escapeHtml(t('issues.reported'))}</dt>
           <dd><time datetime="${escapeHtml(issue.created_at)}">${escapeHtml(formatDateTime(issue.created_at))}</time></dd>
         </div>
         <div class="issue-meta__row">
-          <dt>Updated</dt>
+          <dt>${escapeHtml(t('issues.updated'))}</dt>
           <dd><time datetime="${escapeHtml(issue.updated_at)}">${escapeHtml(formatDateTime(issue.updated_at))}</time></dd>
         </div>
       </dl>
       <section class="issue-detail__section" aria-labelledby="issue-detail-desc-title">
-        <h3 id="issue-detail-desc-title">Description</h3>
-        <p class="issue-detail__desc">${escapeHtml(issue.description || 'No description provided.')}</p>
+        <h3 id="issue-detail-desc-title">${escapeHtml(t('issues.description'))}</h3>
+        <p class="issue-detail__desc">${escapeHtml(issue.description || t('issues.noDescription'))}</p>
       </section>
+      ${
+        issue.duplicate_reports.length > 0
+          ? `<section class="issue-detail__section issue-detail__linked" aria-labelledby="issue-detail-linked-title">
+              <h3 id="issue-detail-linked-title">${escapeHtml(t('issues.linkedReportsTitle', { count: formatInt(issue.duplicate_reports.length) }))}</h3>
+              <ul class="linked-reports">
+                ${issue.duplicate_reports
+                  .map(
+                    (rep) => `<li class="linked-report">
+                      <div class="linked-report__head">
+                        <span class="linked-report__reporter">${escapeHtml(rep.reporter_name || t('common.campusUser'))}</span>
+                        ${roleBadge(rep.reporter_role)}
+                        ${rep.location_detail ? `<span class="linked-report__loc">${escapeHtml(rep.location_detail)}</span>` : ''}
+                        <time class="linked-report__time" datetime="${escapeHtml(rep.created_at)}">${escapeHtml(formatDateTime(rep.created_at))}</time>
+                      </div>
+                      ${rep.description ? `<p class="linked-report__desc">${escapeHtml(rep.description)}</p>` : ''}
+                      ${rep.has_photo ? `<span class="linked-report__photo">${escapeHtml(t('issues.linkedReportPhoto'))}</span>` : ''}
+                    </li>`
+                  )
+                  .join('')}
+              </ul>
+            </section>`
+          : ''
+      }
       ${resolutionHtml}
       <section class="issue-detail__section" aria-labelledby="issue-detail-stepper-title">
-        <h3 id="issue-detail-stepper-title">Status progress</h3>
-        <ol class="stepper" aria-label="Issue status progress">${drawerStepperHtml(issue.status)}</ol>
+        <h3 id="issue-detail-stepper-title">${escapeHtml(t('issues.statusProgress'))}</h3>
+        <ol class="stepper" aria-label="${escapeHtml(t('issues.statusProgressAria'))}">${drawerStepperHtml(issue.status)}</ol>
       </section>
       <section class="issue-detail__section issue-detail__support" aria-labelledby="issue-detail-support-title">
         <div class="issue-detail__support-head">
-          <h3 id="issue-detail-support-title">Support</h3>
-          <span class="issue-detail__support-count"><strong data-detail-support-count>${escapeHtml(formatInt(issue.support_count))}</strong> supporters</span>
+          <h3 id="issue-detail-support-title">${escapeHtml(t('issues.support'))}</h3>
+          <span class="issue-detail__support-count"><strong data-detail-support-count>${escapeHtml(formatInt(issue.support_count))}</strong> ${escapeHtml(t('common.supporters', { count: '' }).trim())}</span>
         </div>
         <div id="drawer-support-box" class="drawer-support">${drawerSupportHtml(issue)}</div>
       </section>
       <section class="issue-detail__section" aria-labelledby="issue-detail-history-title">
-        <h3 id="issue-detail-history-title">History</h3>
+        <h3 id="issue-detail-history-title">${escapeHtml(t('issues.history'))}</h3>
         ${drawerHistoryHtml(issue.history)}
       </section>
     `;
@@ -850,16 +900,16 @@ export function createIssuesView({ navigate } = {}) {
     }
     let body = '';
     if (drawer.loading) {
-      body = `<div class="drawer-loading"><span class="state-card__spinner" aria-hidden="true"></span><p>Loading issue details…</p></div>`;
+      body = `<div class="drawer-loading"><span class="state-card__spinner" aria-hidden="true"></span><p>${escapeHtml(t('issues.loadingDetails'))}</p></div>`;
     } else if (drawer.error) {
       body = `<div class="drawer-error">
         ${inlineErrorHtml(drawer.error, {
           error: 'load_failed',
-          detail: 'Unable to load this issue. Please try again.',
+          detail: t('issues.errDetail'),
         })}
         <div class="drawer-error__actions">
-          <button type="button" class="gc-btn gc-btn--primary gc-btn--sm" data-drawer-retry="${escapeHtml(drawer.id)}">Retry</button>
-          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-drawer-close>Close</button>
+          <button type="button" class="gc-btn gc-btn--primary gc-btn--sm" data-drawer-retry="${escapeHtml(drawer.id)}">${escapeHtml(t('common.retry'))}</button>
+          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-drawer-close>${escapeHtml(t('common.close'))}</button>
         </div>
       </div>`;
     } else if (drawer.issue) {
@@ -867,22 +917,22 @@ export function createIssuesView({ navigate } = {}) {
     }
 
     const title = drawer.issue
-      ? drawer.issue.title || 'Issue details'
+      ? drawer.issue.title || t('issues.issueDetails')
       : drawer.loading
-        ? 'Loading issue…'
-        : 'Issue details';
+        ? t('issues.loadingIssue')
+        : t('issues.issueDetails');
 
     slot.innerHTML = `
       <div class="issue-drawer-backdrop" data-drawer-close></div>
       <aside class="issue-drawer" role="dialog" aria-modal="true" aria-labelledby="issue-drawer-title" tabindex="-1">
         <header class="issue-drawer__head">
           <div class="issue-drawer__head-text">
-            <p class="page-eyebrow">Issue details</p>
+            <p class="page-eyebrow">${escapeHtml(t('issues.issueDetails'))}</p>
             <h2 class="issue-drawer__title" id="issue-drawer-title">${escapeHtml(title)}</h2>
           </div>
           <div class="issue-drawer__head-actions">
-            ${drawer.issue ? `<button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="print-receipt">${ICONS.printer}<span>Print Receipt</span></button>` : ''}
-            <button type="button" class="issue-drawer__close" data-drawer-close aria-label="Close issue details">${ICONS.close}</button>
+            ${drawer.issue ? `<button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-action="print-receipt">${ICONS.printer}<span>${escapeHtml(t('issues.printReceipt'))}</span></button>` : ''}
+            <button type="button" class="issue-drawer__close" data-drawer-close aria-label="${escapeHtml(t('issues.closeDrawerAria'))}">${ICONS.close}</button>
           </div>
         </header>
         <div class="issue-drawer__body">${body}</div>
@@ -932,7 +982,7 @@ export function createIssuesView({ navigate } = {}) {
           ...emptyDrawer(),
           open: true,
           id: String(id),
-          error: { error: 'invalid_response', detail: 'Unable to load this issue.' },
+          error: { error: 'invalid_response', detail: t('issues.errDetail') },
         };
         renderDrawer();
         return;
@@ -1052,7 +1102,7 @@ export function createIssuesView({ navigate } = {}) {
       event.preventDefault();
       if (drawer.open && drawer.issue) {
         const html = buildIssueReceiptHtml(drawer.issue);
-        printHtmlDocument(html, `Green Campus Issue ${drawer.issue.id} Receipt`);
+        printHtmlDocument(html, t('issues.receiptTitle', { id: drawer.issue.id }));
       }
       return;
     }
@@ -1140,6 +1190,19 @@ export function createIssuesView({ navigate } = {}) {
     closeDrawer();
   }
   document.addEventListener('keydown', handleGlobalKeydown, true);
+
+  // Re-render the whole page in the new language from existing state
+  // (filters, loaded list, pagination and an open detail drawer stay intact).
+  onLangChange(() => {
+    if (!active) return;
+    const scrollTop = root.scrollTop;
+    renderPageShell();
+    renderFilterSlot();
+    renderListArea();
+    renderPagination();
+    renderDrawer();
+    root.scrollTop = scrollTop;
+  });
 
   return {
     onEnter(ctx = {}) {

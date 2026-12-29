@@ -23,6 +23,7 @@ import {
   showToast,
   statusBadge,
 } from '../utils/escape.js';
+import { onLangChange, t } from '../i18n/index.js';
 import { formatInt, safeCount } from './shared.js';
 
 const VIEW_ID = 'view-tasks';
@@ -34,11 +35,18 @@ const PHOTO_MAX_CHARS = 2_000_000;
 const DATA_URL_RE = /^data:image\/(jpeg|png|webp);base64,/i;
 
 // ------------------------------------------------------- photo helpers
+// Helper errors carry an i18n key so messages always render in the active language.
+function photoError(key) {
+  const err = new Error(key);
+  err.i18nKey = key;
+  return err;
+}
+
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(new Error('Could not read the selected file.'));
+    reader.onerror = () => reject(photoError('photo.errRead'));
     reader.readAsDataURL(file);
   });
 }
@@ -47,7 +55,7 @@ function loadImageElement(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('The selected file is not a valid image.'));
+    img.onerror = () => reject(photoError('photo.errNotImage'));
     img.src = src;
   });
 }
@@ -64,12 +72,12 @@ function encodeCanvasJpeg(canvas, startQuality = 0.9) {
 
 async function resizePhotoToJpeg(file) {
   const sourceUrl = await readFileAsDataUrl(file);
-  if (!sourceUrl) throw new Error('Could not read the selected file.');
+  if (!sourceUrl) throw photoError('photo.errRead');
   const img = await loadImageElement(sourceUrl);
   const naturalWidth = img.naturalWidth || img.width;
   const naturalHeight = img.naturalHeight || img.height;
   if (!naturalWidth || !naturalHeight) {
-    throw new Error('The selected image has invalid dimensions.');
+    throw photoError('photo.errDimensions');
   }
 
   const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(naturalWidth, naturalHeight));
@@ -80,7 +88,7 @@ async function resizePhotoToJpeg(file) {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Image resizing is not supported in this browser.');
+  if (!ctx) throw photoError('photo.errResizeUnsupported');
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(img, 0, 0, width, height);
@@ -105,10 +113,10 @@ async function resizePhotoToJpeg(file) {
   }
 
   if (dataUrl.length > PHOTO_MAX_CHARS) {
-    throw new Error('Photo is too large even after compression. Please choose a smaller image.');
+    throw photoError('photo.errTooLarge');
   }
   if (!dataUrl.startsWith('data:image/jpeg;base64,')) {
-    throw new Error('Could not encode the selected photo.');
+    throw photoError('photo.errEncode');
   }
   return dataUrl;
 }
@@ -272,49 +280,49 @@ export function createTasksView({ navigate } = {}) {
     return [
       {
         id: 'needs',
-        label: 'Needs Action',
+        label: t('tasks.tabNeeds'),
         items: grouped.needs,
-        emptyTitle: 'No tasks need action',
-        emptyText: 'Assigned issues in progress will appear here with instructions from the admin.',
+        emptyTitle: t('tasks.emptyNeedsTitle'),
+        emptyText: t('tasks.emptyNeedsText'),
       },
       {
         id: 'awaiting',
-        label: 'Sent for Verification',
+        label: t('tasks.tabAwaiting'),
         items: grouped.awaiting,
-        emptyTitle: 'Nothing awaiting verification',
-        emptyText: 'Submit a resolution from Needs Action and it will wait here for admin review.',
+        emptyTitle: t('tasks.emptyAwaitingTitle'),
+        emptyText: t('tasks.emptyAwaitingText'),
       },
       {
         id: 'resolved',
-        label: 'Verified & Resolved',
+        label: t('tasks.tabResolved'),
         items: grouped.resolved,
-        emptyTitle: 'No resolved tasks yet',
-        emptyText: 'Approved resolutions will be archived here.',
+        emptyTitle: t('tasks.emptyResolvedTitle'),
+        emptyText: t('tasks.emptyResolvedText'),
       },
     ];
   }
 
   function locationText(issue) {
-    const location = issue.location_name || issue.location_id || 'Unknown location';
+    const location = issue.location_name || issue.location_id || t('common.unknownLocation');
     return issue.location_detail ? `${location} · ${issue.location_detail}` : location;
   }
 
   // ------------------------------------------------------------ markup
   function shellHtml() {
-    const staffName = user?.name || 'Department staff';
+    const staffName = user?.name || t('tasks.staffFallback');
     const dept = departmentLabel(user?.department);
     const identity = dept ? `${staffName} · ${dept}` : staffName;
     return `
       <div class="page tasks-page">
         <header class="page-head">
           <div class="page-head__text">
-            <p class="page-eyebrow">Department staff</p>
-            <h1 class="page-heading">My Tasks</h1>
-            <p class="page-lede">Resolve issues assigned to you and submit completion proof for admin verification. Signed in as ${escapeHtml(identity)}.</p>
+            <p class="page-eyebrow">${escapeHtml(t('tasks.eyebrow'))}</p>
+            <h1 class="page-heading">${escapeHtml(t('tasks.title'))}</h1>
+            <p class="page-lede">${escapeHtml(t('tasks.lede', { identity }))}</p>
           </div>
           <div class="page-actions">
             <button type="button" class="gc-btn gc-btn--secondary" data-tasks-refresh>
-              ${ICONS.tasks}<span>Refresh tasks</span>
+              ${ICONS.tasks}<span>${escapeHtml(t('tasks.refresh'))}</span>
             </button>
           </div>
         </header>
@@ -324,12 +332,23 @@ export function createTasksView({ navigate } = {}) {
     `;
   }
 
+  function renderAccessDenied() {
+    root.innerHTML = `<div class="page tasks-page">
+      <section class="glass-card state-card" aria-label="${escapeHtml(t('tasks.accessAria'))}">
+        <span class="state-card__icon" aria-hidden="true">${ICONS.manage}</span>
+        <h2>${escapeHtml(t('tasks.accessTitle'))}</h2>
+        <p>${escapeHtml(t('tasks.accessText'))}</p>
+        <a class="gc-btn gc-btn--primary gc-btn--sm" href="#/login">${escapeHtml(t('tasks.goLogin'))}</a>
+      </section>
+    </div>`;
+  }
+
   function renderTabs() {
     const slot = root.querySelector('#tasks-tabs-slot');
     if (!slot) return;
     const defs = tabDefs();
     if (!defs.some((tab) => tab.id === activeTab)) activeTab = 'needs';
-    slot.innerHTML = `<div class="tasks-tabs" role="tablist" aria-label="Task stages">
+    slot.innerHTML = `<div class="tasks-tabs" role="tablist" aria-label="${escapeHtml(t('tasks.tabsAria'))}">
       ${defs
         .map((tab) => {
           const selected = tab.id === activeTab;
@@ -345,10 +364,16 @@ export function createTasksView({ navigate } = {}) {
     </div>`;
   }
 
+  function localizeTaskError(err, fallbackKey) {
+    if (!err || typeof err !== 'object') return err;
+    if (err.detailKey) return { error: err.error, detail: t(err.detailKey) };
+    return { error: err.error, detail: err.detail || t(fallbackKey) };
+  }
+
   function adminNoteHtml(issue, detailState) {
     if (!detailState || detailState.loading) {
       if (issue.status === 'in_progress') {
-        return `<p class="task-instruction task-instruction--loading">Loading admin instructions…</p>`;
+        return `<p class="task-instruction task-instruction--loading">${escapeHtml(t('tasks.loadingAdminNote'))}</p>`;
       }
       return '';
     }
@@ -356,9 +381,9 @@ export function createTasksView({ navigate } = {}) {
       return `<div class="task-detail-error">
         ${inlineErrorHtml(detailState.error, {
           error: 'detail_failed',
-          detail: 'Could not load issue details and history.',
+          detail: t('tasks.detailError'),
         })}
-        <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-task-detail-retry="${escapeHtml(issue.id)}">Retry details</button>
+        <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-task-detail-retry="${escapeHtml(issue.id)}">${escapeHtml(t('tasks.retryDetails'))}</button>
       </div>`;
     }
     const history = Array.isArray(detailState.issue?.history) ? detailState.issue.history : [];
@@ -367,9 +392,9 @@ export function createTasksView({ navigate } = {}) {
       .find((item) => item.note && item.status === 'in_progress');
     if (!entry) return '';
     return `<div class="task-instruction">
-      <p class="task-instruction__label">Admin note / rework note</p>
+      <p class="task-instruction__label">${escapeHtml(t('tasks.adminNoteLabel'))}</p>
       <p class="task-instruction__text">${escapeHtml(entry.note)}</p>
-      <p class="task-instruction__by">by ${escapeHtml(entry.by_name || 'Admin')} · ${escapeHtml(formatDateTime(entry.at))}</p>
+      <p class="task-instruction__by">${escapeHtml(t('tasks.byNameDate', { name: entry.by_name || t('common.admin'), date: formatDateTime(entry.at) }))}</p>
     </div>`;
   }
 
@@ -377,24 +402,25 @@ export function createTasksView({ navigate } = {}) {
     const detail = detailState?.issue || null;
     const photo = detail?.photo || null;
     if (photo) {
+      const alt = t('tasks.photoAlt', { title: issue.title || t('common.untitledIssue') });
       return `<div class="task-thumb">
-        <img src="${escapeHtml(photo)}" alt="Photo attached to ${escapeHtml(issue.title || 'issue')}" />
+        <img src="${escapeHtml(photo)}" alt="${escapeHtml(alt)}" />
       </div>`;
     }
     if (detailState?.loading || (issue.has_photo && !detailState)) {
-      return `<div class="task-thumb task-thumb--loading" aria-label="Loading issue photo"><span class="skeleton" style="width:100%;height:100%;display:block;"></span></div>`;
+      return `<div class="task-thumb task-thumb--loading" aria-label="${escapeHtml(t('tasks.photoLoadingAria'))}"><span class="skeleton" style="width:100%;height:100%;display:block;"></span></div>`;
     }
     if (issue.has_photo && detailState?.error) {
-      return `<div class="task-thumb task-thumb--empty"><span>Photo unavailable</span></div>`;
+      return `<div class="task-thumb task-thumb--empty"><span>${escapeHtml(t('tasks.photoUnavailable'))}</span></div>`;
     }
-    return `<div class="task-thumb task-thumb--empty"><span>No photo</span></div>`;
+    return `<div class="task-thumb task-thumb--empty"><span>${escapeHtml(t('tasks.noPhoto'))}</span></div>`;
   }
 
   function needsCardHtml(issue) {
     const idText = escapeHtml(issue.id);
     const state = getTaskState(issue.id);
     const detailState = details.get(String(issue.id));
-    const title = issue.title || 'Untitled issue';
+    const title = issue.title || t('common.untitledIssue');
     const snippet = truncateText(issue.description);
     const noteCount = state.note.length;
     return `<article class="glass-card task-card" data-task-card="${idText}">
@@ -409,7 +435,7 @@ export function createTasksView({ navigate } = {}) {
         <div class="task-card__badges">
           ${statusBadge(issue.status)}
           ${priorityBadge(issue.priority)}
-          ${issue.overdue ? overdueBadge('Overdue') : ''}
+          ${issue.overdue ? overdueBadge() : ''}
           ${categoryBadge(issue.category)}
         </div>
       </div>
@@ -422,10 +448,10 @@ export function createTasksView({ navigate } = {}) {
       </div>
       <div class="task-form">
         <div class="gc-field">
-          <label class="gc-field__label" for="task-note-${idText}">Resolution Note <span class="task-required">required · ${NOTE_MIN}-${NOTE_MAX} characters</span></label>
+          <label class="gc-field__label" for="task-note-${idText}">${escapeHtml(t('tasks.resolutionNote'))} <span class="task-required">${escapeHtml(t('tasks.resolutionNoteMeta', { min: NOTE_MIN, max: NOTE_MAX }))}</span></label>
           <textarea class="gc-input task-textarea" id="task-note-${idText}" data-task-note="${idText}"
             rows="4" minlength="${NOTE_MIN}" maxlength="${NOTE_MAX}" required
-            placeholder="Describe what you fixed and how it was verified on site…"
+            placeholder="${escapeHtml(t('tasks.resolutionPlaceholder'))}"
             aria-describedby="task-note-error-${idText} task-note-count-${idText}"
             ${state.submitting ? 'disabled' : ''}>${escapeHtml(state.note)}</textarea>
           <div class="task-textarea__foot">
@@ -434,30 +460,30 @@ export function createTasksView({ navigate } = {}) {
           </div>
         </div>
         <div class="gc-field task-photo-field">
-          <label class="gc-field__label" for="task-photo-${idText}">Completion proof photo <span class="task-required">optional · JPEG / PNG / WebP</span></label>
+          <label class="gc-field__label" for="task-photo-${idText}">${escapeHtml(t('tasks.proofPhoto'))} <span class="task-required">${escapeHtml(t('tasks.proofMeta'))}</span></label>
           <input class="gc-input task-file" id="task-photo-${idText}" type="file"
             accept="image/jpeg,image/png,image/webp" data-task-photo="${idText}"
             ${state.photoBusy || state.submitting ? 'disabled' : ''} />
-          ${state.photoBusy ? `<p class="task-photo__busy"><span class="state-card__spinner" aria-hidden="true"></span>Processing photo…</p>` : ''}
+          ${state.photoBusy ? `<p class="task-photo__busy"><span class="state-card__spinner" aria-hidden="true"></span>${escapeHtml(t('report.processingPhoto'))}</p>` : ''}
           ${
             state.photo
               ? `<div class="task-photo-preview">
-                  <img src="${escapeHtml(state.photo)}" alt="Selected completion proof preview" />
+                  <img src="${escapeHtml(state.photo)}" alt="${escapeHtml(t('tasks.proofPreviewAlt'))}" />
                   <div class="task-photo-preview__meta">
                     <p class="task-photo-preview__name">${escapeHtml(state.photoName || 'proof.jpg')}</p>
-                    <p class="task-photo-preview__hint">Ready to attach</p>
+                    <p class="task-photo-preview__hint">${escapeHtml(t('tasks.readyToAttach'))}</p>
                   </div>
-                  <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm" data-task-photo-remove="${idText}"${state.submitting ? ' disabled' : ''}>Remove</button>
+                  <button type="button" class="gc-btn gc-btn--ghost gc-btn--sm" data-task-photo-remove="${idText}"${state.submitting ? ' disabled' : ''}>${escapeHtml(t('common.remove'))}</button>
                 </div>`
               : ''
           }
-          ${state.photoError ? `<div>${inlineErrorHtml(state.photoError, { error: 'photo_error', detail: 'Could not process the selected photo.' })}</div>` : ''}
+          ${state.photoError ? `<div>${inlineErrorHtml(localizeTaskError(state.photoError, 'photo.errProcess'), { error: 'photo_error', detail: t('photo.errProcess') })}</div>` : ''}
         </div>
-        ${state.submitError ? `<div>${inlineErrorHtml(state.submitError, { error: 'submit_failed', detail: 'Could not submit your resolution. Please try again.' })}</div>` : ''}
+        ${state.submitError ? `<div>${inlineErrorHtml(state.submitError, { error: 'submit_failed', detail: t('tasks.errSubmit') })}</div>` : ''}
         <div class="task-form__actions">
           <button type="button" class="gc-btn gc-btn--primary task-submit" data-task-submit="${idText}"
             ${state.submitting || state.photoBusy ? 'disabled' : ''} aria-busy="${state.submitting}">
-            ${ICONS.check}<span>${state.submitting ? 'Submitting…' : 'Submit for Admin Verification'}</span>
+            ${ICONS.check}<span>${escapeHtml(state.submitting ? t('tasks.submitting') : t('tasks.submit'))}</span>
           </button>
         </div>
       </div>
@@ -466,7 +492,7 @@ export function createTasksView({ navigate } = {}) {
 
   function awaitingCardHtml(issue) {
     const idText = escapeHtml(issue.id);
-    const title = issue.title || 'Untitled issue';
+    const title = issue.title || t('common.untitledIssue');
     const note = (issue.resolution_note || '').trim();
     return `<article class="glass-card task-card task-card--awaiting" data-task-card="${idText}">
       <div class="task-card__head">
@@ -480,29 +506,31 @@ export function createTasksView({ navigate } = {}) {
         <div class="task-card__badges">
           ${statusBadge(issue.status)}
           ${priorityBadge(issue.priority)}
-          ${issue.overdue ? overdueBadge('Overdue') : ''}
+          ${issue.overdue ? overdueBadge() : ''}
           ${categoryBadge(issue.category)}
         </div>
       </div>
       <div class="task-resolution">
-        <p class="task-resolution__label">Submitted resolution note</p>
-        <p class="task-resolution__note">${escapeHtml(note || 'No resolution note provided.')}</p>
+        <p class="task-resolution__label">${escapeHtml(t('tasks.submittedNote'))}</p>
+        <p class="task-resolution__note">${escapeHtml(note || t('tasks.noResolutionNote'))}</p>
         <p class="task-resolution__meta">
-          Submitted <time datetime="${escapeHtml(issue.submitted_at || '')}">${escapeHtml(formatDateTime(issue.submitted_at))}</time>
-          ${issue.has_resolution_photo ? ' · Proof photo attached' : ' · No proof photo'}
+          ${escapeHtml(t('manage.submitted'))} <time datetime="${escapeHtml(issue.submitted_at || '')}">${escapeHtml(formatDateTime(issue.submitted_at))}</time>${escapeHtml(issue.has_resolution_photo ? t('tasks.proofAttached') : t('tasks.noProof'))}
         </p>
       </div>
       <div class="task-waiting">
-        <span class="task-waiting__pill">${ICONS.info}<span>Waiting for admin verification</span></span>
+        <span class="task-waiting__pill">${ICONS.info}<span>${escapeHtml(t('tasks.waiting'))}</span></span>
       </div>
     </article>`;
   }
 
   function resolvedCardHtml(issue) {
     const idText = escapeHtml(issue.id);
-    const title = issue.title || 'Untitled issue';
+    const title = issue.title || t('common.untitledIssue');
     const note = (issue.resolution_note || '').trim();
-    const verifier = issue.verified_by?.name || 'Admin';
+    const verifier = issue.verified_by?.name || t('common.admin');
+    const verifiedDate = issue.resolved_at
+      ? ` <time datetime="${escapeHtml(issue.resolved_at)}">${escapeHtml(formatDateTime(issue.resolved_at))}</time>`
+      : '';
     return `<article class="glass-card task-card task-card--resolved" data-task-card="${idText}">
       <div class="task-card__head">
         <div class="task-card__title-wrap">
@@ -519,14 +547,14 @@ export function createTasksView({ navigate } = {}) {
         </div>
       </div>
       <div class="task-resolution task-resolution--done">
-        <p class="task-resolution__label">Resolution note</p>
-        <p class="task-resolution__note">${escapeHtml(note || 'No resolution note provided.')}</p>
+        <p class="task-resolution__label">${escapeHtml(t('tasks.resolutionNoteDone'))}</p>
+        <p class="task-resolution__note">${escapeHtml(note || t('tasks.noResolutionNote'))}</p>
         <p class="task-resolution__meta">
-          Submitted <time datetime="${escapeHtml(issue.submitted_at || '')}">${escapeHtml(formatDateTime(issue.submitted_at))}</time>
+          ${escapeHtml(t('manage.submitted'))} <time datetime="${escapeHtml(issue.submitted_at || '')}">${escapeHtml(formatDateTime(issue.submitted_at))}</time>
         </p>
         <p class="task-verified">
           ${ICONS.check}
-          <span>Verified by <strong>${escapeHtml(verifier)}</strong>${issue.resolved_at ? ` on <time datetime="${escapeHtml(issue.resolved_at)}">${escapeHtml(formatDateTime(issue.resolved_at))}</time>` : ''}</span>
+          <span>${escapeHtml(t('issues.verifiedBy'))} <strong>${escapeHtml(verifier)}</strong>${issue.resolved_at ? ` ${escapeHtml(t('issues.on'))}${verifiedDate}` : ''}</span>
         </p>
       </div>
     </article>`;
@@ -542,12 +570,12 @@ export function createTasksView({ navigate } = {}) {
     }
 
     if (loadError && !list) {
-      slot.innerHTML = `<section class="glass-card state-card" aria-label="Tasks error">
+      slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(t('tasks.noTasks'))}">
         ${inlineErrorHtml(loadError, {
           error: 'load_failed',
-          detail: 'Unable to load your assigned tasks. Please try again.',
+          detail: t('tasks.loadError'),
         })}
-        <button type="button" class="gc-btn gc-btn--primary" data-tasks-retry>${ICONS.alert}<span>Retry</span></button>
+        <button type="button" class="gc-btn gc-btn--primary" data-tasks-retry>${ICONS.alert}<span>${escapeHtml(t('common.retry'))}</span></button>
       </section>`;
       return;
     }
@@ -560,10 +588,10 @@ export function createTasksView({ navigate } = {}) {
     const defs = tabDefs();
     const current = defs.find((tab) => tab.id === activeTab) || defs[0];
     if (!current || current.items.length === 0) {
-      slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(current?.label || 'Tasks')}">
+      slot.innerHTML = `<section class="glass-card state-card" aria-label="${escapeHtml(current?.label || t('tasks.noTasks'))}">
         <span class="state-card__icon" aria-hidden="true">${ICONS.tasks}</span>
-        <h2>${escapeHtml(current?.emptyTitle || 'No tasks')}</h2>
-        <p>${escapeHtml(current?.emptyText || 'Tasks will appear here when assigned.')}</p>
+        <h2>${escapeHtml(current?.emptyTitle || t('tasks.emptyFallbackTitle'))}</h2>
+        <p>${escapeHtml(current?.emptyText || t('tasks.emptyFallbackText'))}</p>
       </section>`;
       return;
     }
@@ -676,13 +704,13 @@ export function createTasksView({ navigate } = {}) {
     if (state.submitting || state.photoBusy) return;
     const note = state.note.trim();
     if (note.length < NOTE_MIN) {
-      state.noteError = `Resolution note must be at least ${NOTE_MIN} characters.`;
+      state.noteError = t('tasks.errNoteMin', { min: NOTE_MIN });
       setNoteErrorDom(key, state.noteError);
       root.querySelector(`[data-task-note="${key}"]`)?.focus();
       return;
     }
     if (note.length > NOTE_MAX) {
-      state.noteError = `Resolution note must be ${NOTE_MAX} characters or fewer.`;
+      state.noteError = t('tasks.errNoteMax', { max: NOTE_MAX });
       setNoteErrorDom(key, state.noteError);
       root.querySelector(`[data-task-note="${key}"]`)?.focus();
       return;
@@ -705,9 +733,9 @@ export function createTasksView({ navigate } = {}) {
       state.photoName = '';
       state.photoError = null;
       state.photoToken += 1;
-      showToast('Resolution submitted for admin verification.', {
+      showToast(t('tasks.toastSubmitted'), {
         type: 'success',
-        title: 'Sent for verification',
+        title: t('tasks.toastSubmittedTitle'),
       });
       await loadTasks();
     } catch (err) {
@@ -730,7 +758,7 @@ export function createTasksView({ navigate } = {}) {
     if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) {
       state.photoError = {
         error: 'invalid_photo',
-        detail: 'Photo must be a JPEG, PNG or WebP image.',
+        detailKey: 'photo.errInvalidType',
       };
       state.photo = null;
       state.photoName = '';
@@ -758,11 +786,27 @@ export function createTasksView({ navigate } = {}) {
       state.photoBusy = false;
       state.photoError = {
         error: 'photo_error',
-        detail: err && err.message ? err.message : 'Could not process the selected photo.',
+        detailKey: err && err.i18nKey ? err.i18nKey : 'photo.errProcess',
       };
       renderContent();
     }
   }
+
+  // Re-render in the new language from state; typed resolution notes and
+  // selected proof photos live in taskStates and survive the switch.
+  function rerenderForLanguage() {
+    if (!active) return;
+    if (!user || user.role !== 'staff') {
+      renderAccessDenied();
+      return;
+    }
+    const scrollTop = root.scrollTop;
+    root.innerHTML = shellHtml();
+    renderAll();
+    root.scrollTop = scrollTop;
+  }
+
+  onLangChange(rerenderForLanguage);
 
   // ------------------------------------------------------------- events
   root.addEventListener('input', (event) => {
@@ -858,14 +902,7 @@ export function createTasksView({ navigate } = {}) {
       taskStates.clear();
 
       if (!user || user.role !== 'staff') {
-        root.innerHTML = `<div class="page tasks-page">
-          <section class="glass-card state-card" aria-label="Staff access required">
-            <span class="state-card__icon" aria-hidden="true">${ICONS.manage}</span>
-            <h2>Department staff access required</h2>
-            <p>Sign in with a department staff account to view assigned tasks.</p>
-            <a class="gc-btn gc-btn--primary gc-btn--sm" href="#/login">Go to Login</a>
-          </section>
-        </div>`;
+        renderAccessDenied();
         return;
       }
 

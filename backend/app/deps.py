@@ -29,6 +29,7 @@ class CurrentUser:
     email: str
     role: Role
     department: str = ""
+    campus_id: str = ""
 
 
 def _unauthorized(detail: str = "Invalid or expired token") -> AppError:
@@ -65,7 +66,8 @@ def get_current_user(
 
     claims = decode_token(parts[1], settings)
     row = conn.execute(
-        "SELECT id, name, email, role, department, password_hash FROM users WHERE id = ?",
+        "SELECT id, name, email, role, department, campus_id, password_hash"
+        " FROM users WHERE id = ?",
         (claims.sub,),
     ).fetchone()
     if row is None:
@@ -83,6 +85,7 @@ def get_current_user(
         email=row["email"],
         role=Role(row["role"]),
         department=row["department"] or "",
+        campus_id=row["campus_id"] or "",
     )
 
 

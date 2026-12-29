@@ -146,16 +146,18 @@ def _insert_seed(conn: sqlite3.Connection, data: dict[str, Any], now: datetime) 
         department = (
             user.get("department") or "" if user["role"] == "staff" else ""
         )
+        campus_id = (user.get("campus_id") or "").strip().upper()
         cursor = conn.execute(
             "INSERT INTO users"
-            " (name, email, password_hash, role, department, created_at)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
+            " (name, email, password_hash, role, department, campus_id, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?)",
             (
                 user["name"],
                 user["email"].strip().lower(),
                 hash_password(user["password"]),
                 user["role"],
                 department,
+                campus_id,
                 now_iso,
             ),
         )

@@ -66,6 +66,12 @@ export const ICONS = {
   error: svg(
     '<circle cx="12" cy="12" r="9"></circle><path d="M12 7.5v5.5"></path><circle cx="12" cy="16.2" r="0.7" fill="currentColor"></circle>'
   ),
+  eye: svg(
+    '<path d="M2.2 12s3.4-6.5 9.8-6.5S21.8 12 21.8 12s-3.4 6.5-9.8 6.5S2.2 12 2.2 12z"></path><circle cx="12" cy="12" r="3"></circle>'
+  ),
+  eyeOff: svg(
+    '<path d="M3 3l18 18"></path><path d="M10.6 6.1A10.7 10.7 0 0 1 12 6c6.4 0 9.8 6 9.8 6a17.8 17.8 0 0 1-3.3 3.9"></path><path d="M6.4 7.7C3.8 9.4 2.2 12 2.2 12s3.4 6 9.8 6c1.4 0 2.7-.3 3.9-.8"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>'
+  ),
   arrowLeft: svg('<path d="M15 18l-6-6 6-6"></path>'),
   arrowRight: svg('<path d="M9 6l6 6-6 6"></path>'),
   spark: svg(

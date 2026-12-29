@@ -23,8 +23,12 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT    NOT NULL,
     role          TEXT    NOT NULL CHECK (role IN ('student','faculty','admin','staff')),
     department    TEXT    NOT NULL DEFAULT '',
+    campus_id     TEXT    NOT NULL DEFAULT '',
     created_at    TEXT    NOT NULL
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_campus_id
+    ON users(campus_id) WHERE campus_id <> '';
 
 -- issues -----------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS issues (
@@ -47,6 +51,7 @@ CREATE TABLE IF NOT EXISTS issues (
     resolution_photo TEXT            CHECK (resolution_photo IS NULL OR length(resolution_photo) <= 2000000),
     submitted_at    TEXT,
     verified_by_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    duplicate_of_id INTEGER REFERENCES issues(id) ON DELETE SET NULL,
     created_at      TEXT    NOT NULL,
     updated_at      TEXT    NOT NULL,
     resolved_at     TEXT,
@@ -61,6 +66,7 @@ CREATE INDEX IF NOT EXISTS idx_issues_location ON issues(location_id, created_at
 CREATE INDEX IF NOT EXISTS idx_issues_reporter ON issues(reporter_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_issues_assigned ON issues(assigned_to_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_issues_resolved ON issues(resolved_at) WHERE resolved_at IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_issues_duplicate_of ON issues(duplicate_of_id);
 
 -- issue_history ----------------------------------------------------------
 CREATE TABLE IF NOT EXISTS issue_history (
@@ -82,6 +88,19 @@ CREATE TABLE IF NOT EXISTS issue_supports (
     PRIMARY KEY (issue_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_supports_user ON issue_supports(user_id);
+
+-- password_resets --------------------------------------------------------
+CREATE TABLE IF NOT EXISTS password_resets (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash   TEXT    NOT NULL,
+    expires_at  TEXT    NOT NULL,
+    attempts    INTEGER NOT NULL DEFAULT 0,
+    used_at     TEXT,
+    created_at  TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_resets_user
+    ON password_resets(user_id, used_at, expires_at);
 """
 
 
@@ -105,6 +124,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
 
 
 _REQUIRED_USER_COLUMNS = {"department"}
+_REQUIRED_USER_COLUMNS_WITH_CAMPUS = {"department", "campus_id"}
 _REQUIRED_ISSUE_COLUMNS = {
     "assigned_to_id",
     "resolution_note",
@@ -118,13 +138,31 @@ def _table_columns(conn: sqlite3.Connection, table: str) -> set[str]:
     return {row["name"] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
 
 
-def _verify_schema(conn: sqlite3.Connection, path: str | Path) -> None:
+def _verify_schema(
+    conn: sqlite3.Connection,
+    path: str | Path,
+    *,
+    require_campus_id: bool = True,
+    require_duplicate_of_id: bool = True,
+) -> None:
     """Fail fast with a clear message when an older DB lacks the new schema."""
     problems: list[str] = []
-    if not _REQUIRED_USER_COLUMNS <= _table_columns(conn, "users"):
-        problems.append("users.department")
-    if not _REQUIRED_ISSUE_COLUMNS <= _table_columns(conn, "issues"):
+    required_user_columns = (
+        _REQUIRED_USER_COLUMNS_WITH_CAMPUS
+        if require_campus_id
+        else _REQUIRED_USER_COLUMNS
+    )
+    user_columns = _table_columns(conn, "users")
+    if not required_user_columns <= user_columns:
+        if "department" not in user_columns:
+            problems.append("users.department")
+        if require_campus_id and "campus_id" not in user_columns:
+            problems.append("users.campus_id")
+    issue_columns = _table_columns(conn, "issues")
+    if not _REQUIRED_ISSUE_COLUMNS <= issue_columns:
         problems.append("issues accountability columns")
+    if require_duplicate_of_id and "duplicate_of_id" not in issue_columns:
+        problems.append("issues.duplicate_of_id")
     table_sql = {
         row["name"]: (row["sql"] or "")
         for row in conn.execute(
@@ -162,7 +200,24 @@ def init_db(path: str | Path) -> None:
             ).fetchall()
         }
         if existing_tables & {"users", "issues", "issue_history"}:
-            _verify_schema(conn, path)
+            _verify_schema(
+                conn,
+                path,
+                require_campus_id=False,
+                require_duplicate_of_id=False,
+            )
+        if "users" in existing_tables and "campus_id" not in _table_columns(conn, "users"):
+            # Live DBs created before campus_id existed: add the column in place
+            # instead of wiping/reseeding data. Existing rows get '' (not unique).
+            conn.execute(
+                "ALTER TABLE users ADD COLUMN campus_id TEXT NOT NULL DEFAULT ''"
+            )
+        if "issues" in existing_tables and "duplicate_of_id" not in _table_columns(conn, "issues"):
+            # Live DBs created before duplicate_of_id existed: add in place
+            # without wiping/reseeding data. Existing rows get NULL (canonical).
+            conn.execute(
+                "ALTER TABLE issues ADD COLUMN duplicate_of_id INTEGER REFERENCES issues(id) ON DELETE SET NULL"
+            )
         conn.executescript(SCHEMA_SQL)
         _verify_schema(conn, path)
     finally:

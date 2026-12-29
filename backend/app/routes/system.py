@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import sqlite3
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
+from app.config import Settings
 from app.constants import CATEGORY_LABELS, LOCATIONS, PRIORITY_LABELS, STATUS_LABELS
 from app.deps import CurrentUser, get_db, require_admin
 from app.schemas import (
@@ -32,7 +33,7 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
-def build_meta() -> MetaResponse:
+def build_meta(settings: Settings | None = None) -> MetaResponse:
     return MetaResponse(
         categories=[
             CategoryMeta(
@@ -56,12 +57,15 @@ def build_meta() -> MetaResponse:
             )
             for location in LOCATIONS
         ],
+        allowed_email_domains=(
+            list(settings.allowed_email_domains) if settings is not None else []
+        ),
     )
 
 
 @router.get("/meta", response_model=MetaResponse)
-def meta() -> MetaResponse:
-    return build_meta()
+def meta(request: Request) -> MetaResponse:
+    return build_meta(request.app.state.settings)
 
 
 @router.get("/staff", response_model=StaffListResponse)

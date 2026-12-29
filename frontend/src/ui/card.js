@@ -1,5 +1,6 @@
 import { getAnalyticsSummary } from '../api/client.js';
 import { projectSDGs, sdgById } from '../data/sdgs.js';
+import { onLangChange, pillarLabel, t } from '../i18n/index.js';
 import { escapeHtml } from '../utils/escape.js';
 
 // Earthy Paper & Pine accents for the ivory SDG detail card (3D globe colors stay in data/sdgs.js).
@@ -65,7 +66,7 @@ export function populateLiveSdgStats() {
   }
   slot.innerHTML = `
     <div class="card-live-stats__row">
-      <span>Total Reports: <strong>${escapeHtml(stat.total)}</strong> · Resolved: <strong>${escapeHtml(stat.resolved)}</strong></span>
+      <span>${escapeHtml(t('card.totalReports'))}: <strong>${escapeHtml(stat.total)}</strong> · ${escapeHtml(t('card.resolved'))}: <strong>${escapeHtml(stat.resolved)}</strong></span>
     </div>
   `;
   slot.hidden = false;
@@ -123,6 +124,9 @@ export function createCardController({
   // onOpenSolution kept as an alias for older callers.
   const openDashboard = onOpenDashboard || onOpenSolution;
 
+  // Remember what is currently shown so a language switch can re-render it in place.
+  let lastShown = null; // { type: 'goal', goal } | { type: 'project' } | null
+
   function bindCloseButton() {
     const closeBtn = cardEl.querySelector('#card-close-btn');
     if (closeBtn && onClose) {
@@ -137,43 +141,43 @@ export function createCardController({
     }
   }
 
-  function showGoal(goal) {
+  function renderGoal(goal) {
     const badgeColor = CARD_BADGE_COLORS[goal.group] || CARD_BADGE_COLORS.Biosphere;
     const sceneId = getSceneIdForGoal ? getSceneIdForGoal(goal.id) : null;
     const exploreBtn = sceneId
-      ? `<button class="card-action-btn card-action-btn--secondary" id="explore-scene-btn" type="button">Explore scene</button>`
+      ? `<button class="card-action-btn card-action-btn--secondary" id="explore-scene-btn" type="button">${escapeHtml(t('card.exploreScene'))}</button>`
       : '';
 
     cardEl.innerHTML = `
       <div class="sheet-handle" aria-hidden="true"></div>
-      <button class="card-close-btn" id="card-close-btn" type="button" aria-label="Close card">&times;</button>
+      <button class="card-close-btn" id="card-close-btn" type="button" aria-label="${escapeHtml(t('card.close'))}">&times;</button>
       <div class="card-header">
         <div class="card-badge" style="background: ${badgeColor};">
           ${getGoalIconSvg(goal.id)}
         </div>
         <div class="card-title-wrap">
-          <div class="card-group">${escapeHtml(goal.group)}</div>
+          <div class="card-group">${escapeHtml(pillarLabel(goal.group, goal.group))}</div>
           <h2 class="card-title">SDG ${escapeHtml(goal.id)}: ${escapeHtml(goal.name)}</h2>
         </div>
       </div>
       <div class="card-rows">
         <div>
-          <div class="card-row-label">Meaning</div>
+          <div class="card-row-label">${escapeHtml(t('card.meaning'))}</div>
           <p class="card-row-text">${escapeHtml(goal.meaning)}</p>
         </div>
         <div>
-          <div class="card-row-label">Impact</div>
+          <div class="card-row-label">${escapeHtml(t('card.impact'))}</div>
           <p class="card-row-text">${escapeHtml(goal.impact)}</p>
         </div>
         <div>
-          <div class="card-row-label">Action</div>
+          <div class="card-row-label">${escapeHtml(t('card.action'))}</div>
           <p class="card-row-text">${escapeHtml(goal.action)}</p>
         </div>
       </div>
       <!-- Reserved live-stats slot: F4 fills this from analytics.by_sdg[]. -->
       <div class="card-live-stats" id="sdg-live-stats" data-live-stats="sdg" data-sdg-id="${escapeHtml(goal.id)}" aria-live="polite"></div>
       <div class="card-actions">
-        <button class="card-action-btn" id="open-dashboard-btn" type="button">Open Dashboard</button>
+        <button class="card-action-btn" id="open-dashboard-btn" type="button">${escapeHtml(t('card.openDashboard'))}</button>
         ${exploreBtn}
       </div>
     `;
@@ -192,7 +196,12 @@ export function createCardController({
     cardEl.classList.add('visible');
   }
 
-  function showProject() {
+  function showGoal(goal) {
+    lastShown = { type: 'goal', goal };
+    renderGoal(goal);
+  }
+
+  function renderProject() {
     const itemsHtml = projectSDGs
       .map((id) => {
         const g = sdgById.get(id);
@@ -212,7 +221,7 @@ export function createCardController({
 
     cardEl.innerHTML = `
       <div class="sheet-handle" aria-hidden="true"></div>
-      <button class="card-close-btn" id="card-close-btn" type="button" aria-label="Close card">&times;</button>
+      <button class="card-close-btn" id="card-close-btn" type="button" aria-label="${escapeHtml(t('card.close'))}">&times;</button>
       <div class="card-header">
         <div class="card-badge" style="background: #1E563F;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -221,13 +230,13 @@ export function createCardController({
           </svg>
         </div>
         <div class="card-title-wrap">
-          <div class="card-group">Project Focus</div>
-          <h2 class="card-title">Our Project</h2>
+          <div class="card-group">${escapeHtml(t('card.projectFocus'))}</div>
+          <h2 class="card-title">${escapeHtml(t('card.ourProject'))}</h2>
         </div>
       </div>
       <div class="project-list">${itemsHtml}</div>
       <div class="card-actions">
-        <button class="card-action-btn" id="open-dashboard-btn" type="button">Open Dashboard</button>
+        <button class="card-action-btn" id="open-dashboard-btn" type="button">${escapeHtml(t('card.openDashboard'))}</button>
       </div>
     `;
 
@@ -236,9 +245,22 @@ export function createCardController({
     cardEl.classList.add('visible');
   }
 
+  function showProject() {
+    lastShown = { type: 'project' };
+    renderProject();
+  }
+
   function hide() {
+    lastShown = null;
     cardEl.classList.remove('visible');
   }
+
+  // Re-render the visible card in the new language without reopening it.
+  onLangChange(() => {
+    if (!lastShown || !cardEl.classList.contains('visible')) return;
+    if (lastShown.type === 'goal') renderGoal(lastShown.goal);
+    else if (lastShown.type === 'project') renderProject();
+  });
 
   return {
     showGoal,

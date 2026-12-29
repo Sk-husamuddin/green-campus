@@ -47,7 +47,7 @@ def _open_issue_counts(
         """
         SELECT category, location_id, COUNT(*) AS n
         FROM issues
-        WHERE status != 'resolved'
+        WHERE status != 'resolved' AND duplicate_of_id IS NULL
         GROUP BY category, location_id
         """
     ).fetchall()

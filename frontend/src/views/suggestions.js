@@ -5,6 +5,7 @@
 import { getSuggestions } from '../api/client.js';
 import { ICONS } from '../ui/icons.js';
 import { escapeHtml, inlineErrorHtml } from '../utils/escape.js';
+import { categoryLabel, onLangChange, t } from '../i18n/index.js';
 import {
   FALLBACK_CATEGORIES,
   categoryBadgeFor,
@@ -33,13 +34,13 @@ function pageHeaderHtml() {
   return `
     <header class="page-head">
       <div class="page-head__text">
-        <p class="page-eyebrow">Act on campus</p>
-        <h1 class="page-heading">Suggestions</h1>
-        <p class="page-lede">Practical sustainability actions matched to campus issue categories and the SDGs.</p>
+        <p class="page-eyebrow">${escapeHtml(t('suggestions.eyebrow'))}</p>
+        <h1 class="page-heading">${escapeHtml(t('suggestions.title'))}</h1>
+        <p class="page-lede">${escapeHtml(t('suggestions.lede'))}</p>
       </div>
       <div class="page-actions">
-        <a class="gc-btn gc-btn--primary" href="#/report">${ICONS.report}<span>Report an issue</span></a>
-        <a class="gc-btn gc-btn--secondary" href="#/dashboard">${ICONS.dashboard}<span>Open Dashboard</span></a>
+        <a class="gc-btn gc-btn--primary" href="#/report">${ICONS.report}<span>${escapeHtml(t('common.reportAnIssue'))}</span></a>
+        <a class="gc-btn gc-btn--secondary" href="#/dashboard">${ICONS.dashboard}<span>${escapeHtml(t('common.openDashboard'))}</span></a>
       </div>
     </header>
   `;
@@ -79,7 +80,7 @@ export function createSuggestionsView({ navigate } = {}) {
     root.innerHTML = `
       <div class="page suggestions-page">
         ${pageHeaderHtml()}
-        <div id="suggestion-pills" class="suggestion-pills" role="group" aria-label="Filter suggestions by category"></div>
+        <div id="suggestion-pills" class="suggestion-pills" role="group" aria-label="${escapeHtml(t('suggestions.pillsAria'))}"></div>
         <div id="suggestion-grid" class="suggestion-grid" aria-live="polite"></div>
       </div>
     `;
@@ -88,11 +89,13 @@ export function createSuggestionsView({ navigate } = {}) {
   function renderPills() {
     const slot = root.querySelector('#suggestion-pills');
     if (!slot) return;
+    slot.setAttribute('aria-label', t('suggestions.pillsAria'));
     const pills = [
-      `<button type="button" class="filter-pill${activeCategory === null ? ' is-active' : ''}" data-suggestion-category="" aria-pressed="${activeCategory === null}">All</button>`,
+      `<button type="button" class="filter-pill${activeCategory === null ? ' is-active' : ''}" data-suggestion-category="" aria-pressed="${activeCategory === null}">${escapeHtml(t('suggestions.all'))}</button>`,
       ...categories.map((cat) => {
         const selected = activeCategory === cat.id;
-        return `<button type="button" class="filter-pill${selected ? ' is-active' : ''}" data-suggestion-category="${escapeHtml(cat.id)}" aria-pressed="${selected}">${escapeHtml(cat.label)}</button>`;
+        const label = categoryLabel(cat.id, cat.rawLabel || cat.label);
+        return `<button type="button" class="filter-pill${selected ? ' is-active' : ''}" data-suggestion-category="${escapeHtml(cat.id)}" aria-pressed="${selected}">${escapeHtml(label)}</button>`;
       }),
     ];
     slot.innerHTML = pills.join('');
@@ -112,12 +115,12 @@ export function createSuggestionsView({ navigate } = {}) {
     if (error) {
       slot.className = 'suggestion-grid';
       slot.innerHTML = `
-        <section class="glass-card state-card suggestion-state" aria-label="Suggestions error">
+        <section class="glass-card state-card suggestion-state" aria-label="${escapeHtml(t('suggestions.errorAria'))}">
           ${inlineErrorHtml(error, {
             error: 'load_failed',
-            detail: 'Unable to load suggestions. Please try again.',
+            detail: t('suggestions.errLoad'),
           })}
-          <button type="button" class="gc-btn gc-btn--primary" data-action="retry-suggestions">${ICONS.alert}<span>Retry</span></button>
+          <button type="button" class="gc-btn gc-btn--primary" data-action="retry-suggestions">${ICONS.alert}<span>${escapeHtml(t('common.retry'))}</span></button>
         </section>
       `;
       return;
@@ -126,11 +129,11 @@ export function createSuggestionsView({ navigate } = {}) {
     if (!items || items.length === 0) {
       slot.className = 'suggestion-grid';
       slot.innerHTML = `
-        <section class="glass-card state-card suggestion-state" aria-label="No suggestions">
+        <section class="glass-card state-card suggestion-state" aria-label="${escapeHtml(t('suggestions.emptyAria'))}">
           <span class="state-card__icon" aria-hidden="true">${ICONS.suggestions}</span>
-          <h2>No suggestions in this category yet</h2>
-          <p>Try another category or view every suggestion for campus sustainability actions.</p>
-          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-suggestion-category="">Show all suggestions</button>
+          <h2>${escapeHtml(t('suggestions.emptyTitle'))}</h2>
+          <p>${escapeHtml(t('suggestions.emptyText'))}</p>
+          <button type="button" class="gc-btn gc-btn--secondary gc-btn--sm" data-suggestion-category="">${escapeHtml(t('suggestions.showAll'))}</button>
         </section>
       `;
       return;
@@ -142,7 +145,7 @@ export function createSuggestionsView({ navigate } = {}) {
         const hasReason = item.reason !== null;
         const reasonHtml = hasReason
           ? `<div class="suggestion-card__reason">
-              <span class="suggestion-card__reason-label">Why it matters</span>
+              <span class="suggestion-card__reason-label">${escapeHtml(t('suggestions.whyMatters'))}</span>
               <p>${escapeHtml(item.reason)}</p>
             </div>`
           : '';
@@ -168,7 +171,8 @@ export function createSuggestionsView({ navigate } = {}) {
       const meta = await loadMeta({ signal: controller.signal });
       if (!active || token !== metaToken) return;
       if (Array.isArray(meta.categories) && meta.categories.length > 0) {
-        categories = meta.categories.map((cat) => ({ ...cat }));
+        // Keep the shared (live-localized) meta entries by reference.
+        categories = meta.categories;
         renderPills();
         if (items) renderGrid();
       }
@@ -203,6 +207,18 @@ export function createSuggestionsView({ navigate } = {}) {
     }
   }
 
+  // Re-render immediately in the new language, preserving filters and loaded items.
+  onLangChange(() => {
+    if (!active) return;
+    categories = categories.map((cat) => ({
+      ...cat,
+      label: categoryLabel(cat.id, cat.rawLabel || cat.label),
+    }));
+    renderShell();
+    renderPills();
+    renderGrid();
+  });
+
   root.addEventListener('click', (event) => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -234,6 +250,7 @@ export function createSuggestionsView({ navigate } = {}) {
       items = null;
       loading = true;
       error = null;
+      categories = FALLBACK_CATEGORIES.map((item) => ({ ...item }));
       renderShell();
       renderPills();
       renderGrid();

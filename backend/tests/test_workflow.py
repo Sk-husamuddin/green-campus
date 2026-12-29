@@ -417,7 +417,7 @@ def test_get_staff_admin_only_and_department_shapes(client: TestClient) -> None:
         item["email"]: (item["name"], item["department"]) for item in items
     } == expected
     for item in items:
-        assert set(item) == {"id", "name", "email", "role", "department"}
+        assert set(item) == {"id", "name", "email", "role", "department", "campus_id"}
         assert item["role"] == "staff"
 
     non_admins = [
